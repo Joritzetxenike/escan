@@ -3,18 +3,20 @@ import conectividadService from './conectividadService';
 import { esErrorDeRed } from '../helpers/redHelper';
 
 /* =======================================================
- * PLANOS DE SECCIÓN / ÁREA (solo lectura, con conexión)
+ * PLANOS (solo lectura, con conexión)
  * =======================================================
  *
  * Bucket `planos` de Supabase Storage, el mismo que gestiona el
- * panel web (web-admin/src/services/planosApi.js):
+ * panel web (web-admin/src/services/planosApi.js). Una carpeta
+ * por nivel, igual que el código de ubicación:
  *
- *   CARP/plano general.pdf
- *   CARP/A01/detalle.png      ← opcional, por área
+ *   CARP/                   planos de la sección
+ *   CARP/A01/               planos del área
+ *   CARP/A01/Z05/           imágenes de la ubicación CARP-A01-Z05
  *
- * La app solo LISTA y VE (permiso de lectura para la clave
- * pública, 20261121000000_planos_lectura_movil.sql). Subir y
- * borrar se hace desde el panel.
+ * La app navega por carpetas: lista las subcarpetas y los
+ * ficheros de una carpeta, y pide una URL firmada para verlos.
+ * Subir y borrar se hace desde el panel (o con un script).
  *
  * No hay copia local: los planos se consultan con conexión.
  * ======================================================= */
@@ -23,10 +25,13 @@ export const BUCKET = 'planos';
 
 export const SIN_CONEXION = 'Necesitas conexión para ver los planos';
 
+/* sección / área / ubicación */
+export const MAX_NIVELES = 3;
+
 const SEGUNDOS_URL = 60 * 60;
 
-/* Supabase solo lo usa como nombre de carpeta: sin barras ni
-   nada que permita salirse de ella. */
+/* Cada segmento es un nombre de carpeta: sin barras ni nada que
+   permita salirse de ella. */
 const SEGMENTO_VALIDO = /^[A-Za-z0-9._-]+$/;
 
 const TIPOS_MIME = {
@@ -44,17 +49,28 @@ const EXTENSIONES = {
   webp: 'imagen',
 };
 
-export function carpetaPlanos(seccion, area) {
-  if (!seccion || !SEGMENTO_VALIDO.test(seccion)) {
-    throw new Error(`Sección no válida: ${seccion}`);
+/**
+ * Ruta de carpeta a partir de sus segmentos (`['CARP','A01']` →
+ * `CARP/A01`). Sin segmentos es la raíz del bucket.
+ */
+export function carpetaDe(segmentos = []) {
+  if (segmentos.length > MAX_NIVELES) {
+    throw new Error('Demasiados niveles de carpeta');
   }
-  if (area == null || area === '') {
-    return seccion;
-  }
-  if (!SEGMENTO_VALIDO.test(area)) {
-    throw new Error(`Área no válida: ${area}`);
-  }
-  return `${seccion}/${area}`;
+  segmentos.forEach((segmento) => {
+    if (!segmento || !SEGMENTO_VALIDO.test(segmento) || /^\.+$/.test(segmento)) {
+      throw new Error(`Carpeta no válida: ${segmento}`);
+    }
+  });
+  return segmentos.join('/');
+}
+
+/** Segmentos de un código `SECCION-AREA-SUBZONA` (los que haya). */
+export function segmentosDeUbicacion(ubicacion) {
+  return String(ubicacion ?? '')
+    .split('-')
+    .filter(Boolean)
+    .slice(0, MAX_NIVELES);
 }
 
 export function tipoDePlano(nombre, mimetype) {
@@ -63,12 +79,6 @@ export function tipoDePlano(nombre, mimetype) {
   }
   const extension = String(nombre ?? '').split('.').pop()?.toLowerCase();
   return EXTENSIONES[extension] ?? 'otro';
-}
-
-/** Sección y área de un código `SECCION-AREA-SUBZONA`. */
-export function seccionYArea(ubicacion) {
-  const [seccion, area] = String(ubicacion ?? '').split('-');
-  return { seccion: seccion || null, area: area || null };
 }
 
 /* Antes de cada petición: sin conexión no se intenta (no hay
@@ -94,27 +104,41 @@ const conConexion = async (peticion) => {
 };
 
 /**
- * Ficheros de la carpeta (sin subcarpetas ni el marcador de
- * carpeta vacía), ordenados por nombre.
+ * Contenido de una carpeta: sus subcarpetas (solo si aún se
+ * puede bajar un nivel) y sus ficheros, ordenados por nombre.
+ * Una carpeta que no existe se ve vacía (Storage no distingue).
  */
-export async function listarPlanos(seccion, area) {
-  const carpeta = carpetaPlanos(seccion, area);
+export async function listarCarpeta(segmentos = []) {
+  const carpeta = carpetaDe(segmentos);
 
   return conConexion(async () => {
     const { data, error } = await supabase.storage
       .from(BUCKET)
-      .list(carpeta, { limit: 200, sortBy: { column: 'name', order: 'asc' } });
+      .list(carpeta, { limit: 500, sortBy: { column: 'name', order: 'asc' } });
 
     if (error) throw error;
 
-    return (data || [])
-      .filter((item) => item.id !== null && !item.name.startsWith('.'))
-      .map((item) => ({
-        nombre: item.name,
-        ruta: `${carpeta}/${item.name}`,
-        tipo: tipoDePlano(item.name, item.metadata?.mimetype),
-        bytes: item.metadata?.size ?? null,
-      }));
+    const items = (data || []).filter((item) => !item.name.startsWith('.'));
+
+    return {
+      carpetas:
+        segmentos.length < MAX_NIVELES
+          ? items
+              .filter((item) => item.id === null)
+              .map((item) => ({
+                nombre: item.name,
+                segmentos: [...segmentos, item.name],
+              }))
+          : [],
+      planos: items
+        .filter((item) => item.id !== null)
+        .map((item) => ({
+          nombre: item.name,
+          ruta: carpeta ? `${carpeta}/${item.name}` : item.name,
+          tipo: tipoDePlano(item.name, item.metadata?.mimetype),
+          bytes: item.metadata?.size ?? null,
+        })),
+    };
   });
 }
 
@@ -134,9 +158,10 @@ export async function urlPlano(ruta) {
 export default {
   BUCKET,
   SIN_CONEXION,
-  carpetaPlanos,
+  MAX_NIVELES,
+  carpetaDe,
+  segmentosDeUbicacion,
   tipoDePlano,
-  seccionYArea,
-  listarPlanos,
+  listarCarpeta,
   urlPlano,
 };

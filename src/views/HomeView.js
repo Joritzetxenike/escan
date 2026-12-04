@@ -387,13 +387,11 @@ export default function HomeView({
           MODAL PLANOS
       ===================================================== */}
 
-      {state.planosSeccion && (
+      {state.planosInicio?.length > 0 && (
         <PlanosModal
           visible={state.mostrarPlanos === true}
 
-          seccion={state.planosSeccion}
-
-          area={state.planosArea}
+          inicio={state.planosInicio}
 
           onCerrar={actions.cerrarPlanos}
         />

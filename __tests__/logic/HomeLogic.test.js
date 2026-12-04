@@ -28,6 +28,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   guardarMovimiento: jest.fn(),
   obtenerCantidadGuardada: jest.fn(),
   estaUbicacionFinalizada: jest.fn(),
+  tieneArticulosContados: jest.fn(),
   estaOnline: jest.fn(),
   sincronizarPendientes: jest.fn(),
   sugerirArticulos: jest.fn(() => []),
@@ -121,6 +122,11 @@ describe('useHomeLogic', () => {
     // del flujo de "ya contado" fuerzan una cantidad.
     InventoryService.obtenerCantidadGuardada
       .mockResolvedValue(null);
+
+    // Por defecto la ubicación activa ya tiene algo contado: el
+    // cambio libre solo se prueba en sus tests.
+    InventoryService.tieneArticulosContados
+      .mockResolvedValue(true);
 
     ubicacionActivaService.obtener
       .mockResolvedValue(null);
@@ -381,10 +387,10 @@ describe('useHomeLogic', () => {
 
       expect(Alert.alert).toHaveBeenCalledWith('Error', 'Primero escanea una ubicación');
       expect(current.mostrarPlanos).toBe(false);
-      expect(current.planosSeccion).toBeNull();
+      expect(current.planosInicio).toEqual([]);
     });
 
-    test('con ubicación abre los planos de su sección y área', async () => {
+    test('con ubicación abre los planos en la carpeta de la ubicación', async () => {
       InventoryService.validarUbicacion.mockResolvedValue({
         ok: true,
         ubicacion: { ubicacion: 'CARP-A01-Z05', stat: null },
@@ -395,8 +401,7 @@ describe('useHomeLogic', () => {
         await current.procesarEscaneo('ubicacion', 'CARP-A01-Z05');
       });
 
-      expect(current.planosSeccion).toBe('CARP');
-      expect(current.planosArea).toBe('A01');
+      expect(current.planosInicio).toEqual(['CARP', 'A01', 'Z05']);
 
       act(() => {
         current.abrirPlanos();
@@ -701,6 +706,75 @@ describe('useHomeLogic', () => {
         .not.toHaveBeenCalled();
 
       expect(current.ubicacion).toBe(ACTIVA);
+      expect(current.ubicacionActiva).toBe(ACTIVA);
+
+    });
+
+    test('deja cambiar de ubicación si en la activa no se ha contado nada', async () => {
+
+      ubicacionActivaService.obtener
+        .mockResolvedValue(ACTIVA);
+
+      InventoryService.estaUbicacionFinalizada
+        .mockResolvedValue(false);
+
+      await remontar();
+
+      InventoryService.tieneArticulosContados
+        .mockResolvedValue(false);
+
+      InventoryService.validarUbicacion.mockResolvedValue({
+        ok: true,
+        ubicacion: { ubicacion: 'LIN2-A02-Z02', stat: null },
+      });
+      InventoryService.cargarUbicacion.mockResolvedValue([]);
+
+      let valida;
+
+      await act(async () => {
+        valida = await current.procesarEscaneo('ubicacion', 'LIN2-A02-Z02');
+      });
+
+      expect(valida).toBe(true);
+      expect(InventoryService.tieneArticulosContados)
+        .toHaveBeenCalledWith(ACTIVA);
+      expect(Alert.alert).not.toHaveBeenCalledWith(
+        'Ubicación activa',
+        expect.anything()
+      );
+      expect(ubicacionActivaService.limpiarSiCoincide)
+        .toHaveBeenCalledWith(ACTIVA);
+      expect(ubicacionActivaService.guardar)
+        .toHaveBeenCalledWith('LIN2-A02-Z02');
+      expect(current.ubicacion).toBe('LIN2-A02-Z02');
+      expect(current.ubicacionActiva).toBe('LIN2-A02-Z02');
+
+    });
+
+    test('si no se puede leer el CSV de la activa, mantiene el bloqueo', async () => {
+
+      ubicacionActivaService.obtener
+        .mockResolvedValue(ACTIVA);
+
+      InventoryService.estaUbicacionFinalizada
+        .mockResolvedValue(false);
+
+      await remontar();
+
+      InventoryService.tieneArticulosContados
+        .mockRejectedValue(new Error('disco'));
+
+      let valida;
+
+      await act(async () => {
+        valida = await current.procesarEscaneo('ubicacion', 'LIN2-A02-Z02');
+      });
+
+      expect(valida).toBe(false);
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Ubicación activa',
+        expect.stringContaining(ACTIVA)
+      );
       expect(current.ubicacionActiva).toBe(ACTIVA);
 
     });

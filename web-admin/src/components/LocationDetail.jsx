@@ -122,7 +122,11 @@ export default function LocationDetail({ location, editMode, onUpdated, onVerPla
               className="button button-secondary button-small"
               type="button"
               onClick={() =>
-                onVerPlanos({ seccion: location.seccion, area: location.area })
+                onVerPlanos({
+                  seccion: location.seccion,
+                  area: location.area,
+                  subzona: location.subzona,
+                })
               }
             >
               Planos

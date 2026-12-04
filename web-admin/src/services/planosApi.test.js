@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getSupabase } from '../lib/supabase';
 import {
   borrarPlano,
-  carpetaPlanos,
+  carpetaDe,
+  describirCarpeta,
   limpiarNombre,
-  listarPlanos,
+  listarCarpeta,
   subirPlano,
   tipoDePlano,
   urlPlano,
@@ -13,6 +14,8 @@ import {
 vi.mock('../lib/supabase', () => ({
   getSupabase: vi.fn(),
 }));
+
+const carpeta = (name) => ({ name, id: null, metadata: null });
 
 describe('planosApi', () => {
   let bucket;
@@ -29,11 +32,19 @@ describe('planosApi', () => {
     });
   });
 
-  test('carpeta por sección y por área, sin permitir salirse', () => {
-    expect(carpetaPlanos('LIN2')).toBe('LIN2');
-    expect(carpetaPlanos('LIN2', 'A01')).toBe('LIN2/A01');
-    expect(() => carpetaPlanos('../otro')).toThrow();
-    expect(() => carpetaPlanos('LIN2', 'A01/../x')).toThrow();
+  test('ruta de carpeta por niveles, sin poder salirse', () => {
+    expect(carpetaDe([])).toBe('');
+    expect(carpetaDe(['LIN2', 'A01', 'Z05'])).toBe('LIN2/A01/Z05');
+    expect(() => carpetaDe(['..'])).toThrow();
+    expect(() => carpetaDe(['LIN2', 'A01/../x'])).toThrow();
+    expect(() => carpetaDe(['a', 'b', 'c', 'd'])).toThrow();
+  });
+
+  test('describe cada nivel', () => {
+    expect(describirCarpeta([])).toBe('Todas las secciones');
+    expect(describirCarpeta(['LIN2'])).toBe('Sección LIN2');
+    expect(describirCarpeta(['LIN2', 'A01'])).toBe('Área LIN2-A01');
+    expect(describirCarpeta(['LIN2', 'A01', 'Z05'])).toBe('Ubicación LIN2-A01-Z05');
   });
 
   test('deduce el tipo por mimetype o por extensión', () => {
@@ -48,10 +59,10 @@ describe('planosApi', () => {
     expect(limpiarNombre('  ..oculto.png ')).toBe('oculto.png');
   });
 
-  test('lista solo ficheros, sin subcarpetas ni el marcador de carpeta vacía', async () => {
+  test('separa subcarpetas y ficheros de la carpeta', async () => {
     bucket.list.mockResolvedValue({
       data: [
-        { name: 'A01', id: null, metadata: null },
+        carpeta('A01'),
         { name: '.emptyFolderPlaceholder', id: '1', metadata: {} },
         {
           name: 'general.pdf',
@@ -59,14 +70,14 @@ describe('planosApi', () => {
           updated_at: '2026-11-18T10:00:00Z',
           metadata: { size: 2048, mimetype: 'application/pdf' },
         },
-        { name: 'estanterias.png', id: '3', metadata: { size: 10, mimetype: 'image/png' } },
       ],
       error: null,
     });
 
-    const planos = await listarPlanos('LIN2');
+    const { carpetas, planos } = await listarCarpeta(['LIN2']);
 
-    expect(bucket.list).toHaveBeenCalledWith('LIN2', expect.objectContaining({ limit: 200 }));
+    expect(bucket.list).toHaveBeenCalledWith('LIN2', expect.objectContaining({ limit: 500 }));
+    expect(carpetas).toEqual([{ nombre: 'A01', segmentos: ['LIN2', 'A01'] }]);
     expect(planos).toEqual([
       {
         nombre: 'general.pdf',
@@ -75,19 +86,20 @@ describe('planosApi', () => {
         bytes: 2048,
         actualizado: '2026-11-18T10:00:00Z',
       },
-      {
-        nombre: 'estanterias.png',
-        ruta: 'LIN2/estanterias.png',
-        tipo: 'imagen',
-        bytes: 10,
-        actualizado: null,
-      },
     ]);
+  });
+
+  test('en la carpeta de una ubicación no hay subcarpetas', async () => {
+    bucket.list.mockResolvedValue({ data: [carpeta('raro')], error: null });
+
+    const { carpetas } = await listarCarpeta(['LIN2', 'A01', 'Z05']);
+
+    expect(carpetas).toEqual([]);
   });
 
   test('propaga el error al listar', async () => {
     bucket.list.mockResolvedValue({ data: null, error: new Error('sin permiso') });
-    await expect(listarPlanos('LIN2')).rejects.toThrow('sin permiso');
+    await expect(listarCarpeta(['LIN2'])).rejects.toThrow('sin permiso');
   });
 
   test('URL firmada para ver y para descargar', async () => {
@@ -102,18 +114,25 @@ describe('planosApi', () => {
     });
   });
 
-  test('sube a la carpeta del área con el nombre limpio', async () => {
+  test('sube a la carpeta de la ubicación con el nombre limpio', async () => {
     bucket.upload.mockResolvedValue({ data: {}, error: null });
-    const fichero = { name: 'Detalle área.jpg', type: 'image/jpeg', size: 1000 };
+    const fichero = { name: 'Foto ubicación.jpg', type: 'image/jpeg', size: 1000 };
 
-    const res = await subirPlano({ seccion: 'LIN2', area: 'A01', fichero });
+    const res = await subirPlano({ segmentos: ['LIN2', 'A01', 'Z05'], fichero });
 
-    expect(res).toEqual({ ruta: 'LIN2/A01/Detalle area.jpg', nombre: 'Detalle area.jpg' });
-    expect(bucket.upload).toHaveBeenCalledWith('LIN2/A01/Detalle area.jpg', fichero, {
+    expect(res).toEqual({ ruta: 'LIN2/A01/Z05/Foto ubicacion.jpg', nombre: 'Foto ubicacion.jpg' });
+    expect(bucket.upload).toHaveBeenCalledWith('LIN2/A01/Z05/Foto ubicacion.jpg', fichero, {
       upsert: false,
       contentType: 'image/jpeg',
       cacheControl: '60',
     });
+  });
+
+  test('no se sube a la raíz', async () => {
+    await expect(
+      subirPlano({ segmentos: [], fichero: { name: 'a.pdf', type: 'application/pdf', size: 1 } }),
+    ).rejects.toThrow('Entra en una sección');
+    expect(bucket.upload).not.toHaveBeenCalled();
   });
 
   test('un nombre repetido devuelve un error marcado como duplicado', async () => {
@@ -123,7 +142,7 @@ describe('planosApi', () => {
     });
 
     await expect(
-      subirPlano({ seccion: 'LIN2', fichero: { name: 'a.pdf', type: 'application/pdf', size: 1 } }),
+      subirPlano({ segmentos: ['LIN2'], fichero: { name: 'a.pdf', type: 'application/pdf', size: 1 } }),
     ).rejects.toMatchObject({ duplicado: true });
   });
 
@@ -131,7 +150,7 @@ describe('planosApi', () => {
     bucket.upload.mockResolvedValue({ data: {}, error: null });
 
     await subirPlano({
-      seccion: 'LIN2',
+      segmentos: ['LIN2'],
       fichero: { name: 'a.pdf', type: 'application/pdf', size: 1 },
       sobrescribir: true,
     });
@@ -141,11 +160,11 @@ describe('planosApi', () => {
 
   test('rechaza formatos no admitidos y ficheros de más de 50 MB', async () => {
     await expect(
-      subirPlano({ seccion: 'LIN2', fichero: { name: 'a.xlsx', type: 'application/vnd.ms-excel', size: 1 } }),
+      subirPlano({ segmentos: ['LIN2'], fichero: { name: 'a.xlsx', type: 'application/vnd.ms-excel', size: 1 } }),
     ).rejects.toThrow('Formato no admitido');
 
     await expect(
-      subirPlano({ seccion: 'LIN2', fichero: { name: 'a.pdf', type: 'application/pdf', size: 60 * 1024 * 1024 } }),
+      subirPlano({ segmentos: ['LIN2'], fichero: { name: 'a.pdf', type: 'application/pdf', size: 60 * 1024 * 1024 } }),
     ).rejects.toThrow('50 MB');
 
     expect(bucket.upload).not.toHaveBeenCalled();

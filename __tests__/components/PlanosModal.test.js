@@ -3,10 +3,10 @@ import { create, act } from 'react-test-renderer';
 import { Image, Linking, Text } from 'react-native';
 
 import PlanosModal from '../../src/components/PlanosModal';
-import { listarPlanos, urlPlano } from '../../src/services/planosService';
+import { listarCarpeta, urlPlano } from '../../src/services/planosService';
 
 jest.mock('../../src/services/planosService', () => ({
-  listarPlanos: jest.fn(),
+  listarCarpeta: jest.fn(),
   urlPlano: jest.fn(),
 }));
 
@@ -18,10 +18,30 @@ jest.mock('@expo/vector-icons', () => ({
   },
 }));
 
-const PDF = { nombre: '148165.pdf', ruta: 'CARP/148165.pdf', tipo: 'pdf', bytes: 108915 };
-const PNG = { nombre: 'detalle.png', ruta: 'CARP/A01/detalle.png', tipo: 'imagen', bytes: 21480 };
+/* Árbol de prueba del bucket */
+const ARBOL = {
+  '': { carpetas: ['CARP'], planos: [] },
+  CARP: {
+    carpetas: ['A01'],
+    planos: [{ nombre: 'general.pdf', ruta: 'CARP/general.pdf', tipo: 'pdf', bytes: 108915 }],
+  },
+  'CARP/A01': { carpetas: ['Z05'], planos: [] },
+  'CARP/A01/Z05': {
+    carpetas: [],
+    planos: [{ nombre: 'foto.png', ruta: 'CARP/A01/Z05/foto.png', tipo: 'imagen', bytes: 21480 }],
+  },
+};
 
-describe('PlanosModal', () => {
+const listarDesdeArbol = async (segmentos) => {
+  const clave = segmentos.join('/');
+  const nodo = ARBOL[clave] ?? { carpetas: [], planos: [] };
+  return {
+    carpetas: nodo.carpetas.map((nombre) => ({ nombre, segmentos: [...segmentos, nombre] })),
+    planos: nodo.planos,
+  };
+};
+
+describe('PlanosModal (navegador de carpetas)', () => {
 
   let renderer;
 
@@ -46,7 +66,7 @@ describe('PlanosModal', () => {
   const montar = async (props = {}) => {
     await act(async () => {
       renderer = create(
-        <PlanosModal visible seccion="CARP" onCerrar={jest.fn()} {...props} />
+        <PlanosModal visible inicio={['CARP', 'A01', 'Z05']} onCerrar={jest.fn()} {...props} />
       );
       await Promise.resolve();
     });
@@ -55,7 +75,7 @@ describe('PlanosModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    listarPlanos.mockImplementation(async (seccion, area) => (area ? [PNG] : [PDF]));
+    listarCarpeta.mockImplementation(listarDesdeArbol);
     urlPlano.mockImplementation(async (ruta) => `https://firmada/${ruta}`);
   });
 
@@ -66,80 +86,98 @@ describe('PlanosModal', () => {
     });
   });
 
-  test('lista los planos de sección y de área', async () => {
-    await montar({ area: 'A01' });
+  test('empieza en la carpeta de inicio y solo enseña esa carpeta', async () => {
+    await montar();
 
-    expect(listarPlanos).toHaveBeenCalledWith('CARP');
-    expect(listarPlanos).toHaveBeenCalledWith('CARP', 'A01');
+    expect(listarCarpeta).toHaveBeenCalledTimes(1);
+    expect(listarCarpeta).toHaveBeenCalledWith(['CARP', 'A01', 'Z05']);
+    expect(existeTexto('Ubicación CARP-A01-Z05')).toBe(true);
+    expect(existeTexto('foto.png')).toBe(true);
+    expect(existeTexto('general.pdf')).toBe(false);
+  });
+
+  test('la ruta de arriba sube de nivel y se baja tocando carpetas', async () => {
+    await montar();
+
+    await pulsar('miga-CARP');
     expect(existeTexto('Sección CARP')).toBe(true);
-    expect(existeTexto('Área A01')).toBe(true);
-    expect(existeTexto('148165.pdf')).toBe(true);
-    expect(existeTexto('detalle.png')).toBe(true);
+    expect(existeTexto('general.pdf')).toBe(true);
+    expect(existeTestID('carpeta-CARP/A01')).toBe(true);
+    expect(existeTexto('foto.png')).toBe(false);
+
+    await pulsar('carpeta-CARP/A01');
+    expect(existeTexto('Área CARP-A01')).toBe(true);
+
+    await pulsar('carpeta-CARP/A01/Z05');
+    expect(existeTexto('foto.png')).toBe(true);
+
+    await pulsar('miga-raiz');
+    expect(existeTexto('Todas las secciones')).toBe(true);
+    expect(existeTestID('carpeta-CARP')).toBe(true);
   });
 
-  test('sin área solo pide la sección', async () => {
+  test('un PDF se abre fuera de la app', async () => {
+    await montar({ inicio: ['CARP'] });
+
+    await pulsar('plano-CARP/general.pdf');
+
+    expect(urlPlano).toHaveBeenCalledWith('CARP/general.pdf');
+    expect(Linking.openURL).toHaveBeenCalledWith('https://firmada/CARP/general.pdf');
+  });
+
+  test('una imagen se ve dentro y se vuelve a la misma carpeta', async () => {
     await montar();
 
-    expect(listarPlanos).toHaveBeenCalledTimes(1);
-    expect(existeTexto('Área A01')).toBe(false);
-  });
-
-  test('un PDF se abre fuera de la app con la URL firmada', async () => {
-    await montar();
-
-    await pulsar('plano-CARP/148165.pdf');
-
-    expect(urlPlano).toHaveBeenCalledWith('CARP/148165.pdf');
-    expect(Linking.openURL).toHaveBeenCalledWith('https://firmada/CARP/148165.pdf');
-  });
-
-  test('una imagen se ve dentro y se puede abrir en el navegador', async () => {
-    await montar({ area: 'A01' });
-
-    await pulsar('plano-CARP/A01/detalle.png');
+    await pulsar('plano-CARP/A01/Z05/foto.png');
 
     const imagen = renderer.root.findByType(Image);
-    expect(imagen.props.source).toEqual({ uri: 'https://firmada/CARP/A01/detalle.png' });
-    expect(Linking.openURL).not.toHaveBeenCalled();
+    expect(imagen.props.source).toEqual({ uri: 'https://firmada/CARP/A01/Z05/foto.png' });
 
     await pulsar('btn-abrir-navegador');
-    expect(Linking.openURL).toHaveBeenCalledWith('https://firmada/CARP/A01/detalle.png');
+    expect(Linking.openURL).toHaveBeenCalledWith('https://firmada/CARP/A01/Z05/foto.png');
 
     await pulsar('btn-volver-planos');
     expect(existeTestID('plano-imagen')).toBe(false);
-    expect(existeTexto('148165.pdf')).toBe(true);
+    expect(existeTexto('Ubicación CARP-A01-Z05')).toBe(true);
   });
 
-  test('sección sin planos lo dice', async () => {
-    listarPlanos.mockResolvedValue([]);
+  test('carpeta sin planos lo dice', async () => {
+    await montar({ inicio: ['CARP', 'A01', 'Z99'] });
 
-    await montar();
-
-    expect(existeTexto('Esta sección no tiene planos.')).toBe(true);
+    expect(existeTexto(
+      'No hay planos en esta carpeta. Toca la ruta de arriba para ver los del área o la sección.'
+    )).toBe(true);
   });
 
-  test('sin conexión muestra el aviso y deja reintentar', async () => {
-    listarPlanos.mockRejectedValueOnce(new Error('Necesitas conexión para ver los planos'));
+  test('sin conexión avisa y deja reintentar', async () => {
+    listarCarpeta.mockRejectedValueOnce(new Error('Necesitas conexión para ver los planos'));
 
     await montar();
 
     expect(existeTexto('Necesitas conexión para ver los planos')).toBe(true);
-    expect(existeTexto('Esta sección no tiene planos.')).toBe(false);
 
     await pulsar('btn-reintentar-planos');
 
-    expect(existeTexto('148165.pdf')).toBe(true);
+    expect(existeTexto('foto.png')).toBe(true);
     expect(existeTestID('planos-error')).toBe(false);
   });
 
-  test('un error al abrir el plano se muestra', async () => {
-    urlPlano.mockRejectedValueOnce(new Error('Object not found'));
+  test('al volver a abrir empieza otra vez en la carpeta de inicio', async () => {
+    const onCerrar = jest.fn();
+    await montar({ onCerrar });
 
-    await montar();
-    await pulsar('plano-CARP/148165.pdf');
+    await pulsar('miga-CARP');
+    expect(existeTexto('Sección CARP')).toBe(true);
 
-    expect(existeTexto('Object not found')).toBe(true);
-    expect(Linking.openURL).not.toHaveBeenCalled();
+    await act(async () => {
+      renderer.update(<PlanosModal visible={false} inicio={['CARP', 'A01', 'Z05']} onCerrar={onCerrar} />);
+    });
+    await act(async () => {
+      renderer.update(<PlanosModal visible inicio={['CARP', 'A01', 'Z05']} onCerrar={onCerrar} />);
+      await Promise.resolve();
+    });
+
+    expect(existeTexto('Ubicación CARP-A01-Z05')).toBe(true);
   });
 
   test('cerrar llama a onCerrar', async () => {

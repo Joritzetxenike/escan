@@ -1,22 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  NIVELES,
   borrarPlano,
-  listarPlanos,
+  describirCarpeta,
+  listarCarpeta,
   subirPlano,
   urlPlano,
 } from '../services/planosApi';
 
 /* =======================================================
- * PLANOS DE UNA SECCIÓN (y de su área, si se indica)
+ * NAVEGADOR DE PLANOS POR CARPETAS
  * =======================================================
  *
- * - Lista los ficheros de `planos/<seccion>/` y, si llega
- *   `area`, también los de `planos/<seccion>/<area>/`.
- * - El primero se abre solo. PDF → visor del navegador (zoom,
- *   páginas, imprimir); imagen → a tamaño ajustado, clic para
- *   verla a tamaño real en otra pestaña.
- * - En modo edición: subir (con aviso si ya existe uno con el
- *   mismo nombre) y borrar.
+ *   Planos › CARP › A01 › Z05
+ *            sección  área  ubicación
+ *
+ * - Empieza en `inicio` (la ubicación, el área o la sección
+ *   desde la que se abre) y enseña SOLO esa carpeta: primero
+ *   sus subcarpetas y luego sus ficheros.
+ * - La ruta de arriba sube a cualquier nivel.
+ * - El primer fichero de la carpeta se abre solo. PDF → visor
+ *   del navegador; imagen → ajustada, clic para tamaño real.
+ * - En modo edición se sube A LA CARPETA ACTUAL (para subir la
+ *   imagen de una ubicación, se abre desde su detalle) y se
+ *   puede borrar.
  * ======================================================= */
 
 const formatearTamano = (bytes) => {
@@ -25,8 +32,11 @@ const formatearTamano = (bytes) => {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 };
 
-export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
-  const [grupos, setGrupos] = useState([]);
+const VACIO = { carpetas: [], planos: [] };
+
+export default function PlanosModal({ inicio = [], editMode, onCerrar }) {
+  const [ruta, setRuta] = useState(inicio);
+  const [contenido, setContenido] = useState(VACIO);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
@@ -36,50 +46,48 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
   const [errorUrl, setErrorUrl] = useState(null);
 
   const [fichero, setFichero] = useState(null);
-  const [destino, setDestino] = useState(area ? 'area' : 'seccion');
   const [subiendo, setSubiendo] = useState(false);
   const [mensajeSubida, setMensajeSubida] = useState(null);
   const inputFichero = useRef(null);
 
-  const titulo = area ? `Sección ${seccion} · Área ${area}` : `Sección ${seccion}`;
+  const claveRuta = ruta.join('/');
 
-  /* ---------- Carga de la lista ---------- */
+  /* ---------- Contenido de la carpeta actual ---------- */
 
   const cargar = useCallback(
     async (seleccionarRuta) => {
+      const segmentos = claveRuta ? claveRuta.split('/') : [];
+
       setCargando(true);
       setError(null);
 
       try {
-        const [deSeccion, deArea] = await Promise.all([
-          listarPlanos(seccion),
-          area ? listarPlanos(seccion, area) : Promise.resolve([]),
-        ]);
-
-        const nuevos = [
-          { clave: 'seccion', titulo: `Sección ${seccion}`, planos: deSeccion },
-          ...(area ? [{ clave: 'area', titulo: `Área ${area}`, planos: deArea }] : []),
-        ];
-
-        setGrupos(nuevos);
-
-        const todos = nuevos.flatMap((g) => g.planos);
-        const elegido =
-          todos.find((p) => p.ruta === seleccionarRuta) ?? todos[0] ?? null;
-
-        setSeleccionado(elegido);
+        const datos = await listarCarpeta(segmentos);
+        setContenido(datos);
+        setSeleccionado(
+          datos.planos.find((p) => p.ruta === seleccionarRuta) ?? datos.planos[0] ?? null,
+        );
       } catch (loadError) {
+        setContenido(VACIO);
+        setSeleccionado(null);
         setError(loadError.message || 'No se pudieron cargar los planos');
       } finally {
         setCargando(false);
       }
     },
-    [seccion, area],
+    [claveRuta],
   );
 
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  /* Al cambiar de carpeta se limpia lo que se estaba subiendo */
+  useEffect(() => {
+    setMensajeSubida(null);
+    setFichero(null);
+    if (inputFichero.current) inputFichero.current.value = '';
+  }, [claveRuta]);
 
   /* ---------- URL firmada del plano seleccionado ---------- */
 
@@ -156,11 +164,7 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
     setSubiendo(true);
     setMensajeSubida(null);
 
-    const datos = {
-      seccion,
-      area: destino === 'area' ? area : undefined,
-      fichero,
-    };
+    const datos = { segmentos: ruta, fichero };
 
     try {
       let resultado;
@@ -192,7 +196,12 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
     }
   };
 
-  const total = grupos.reduce((n, g) => n + g.planos.length, 0);
+  const migas = [
+    { nombre: 'Planos', segmentos: [] },
+    ...ruta.map((nombre, i) => ({ nombre, segmentos: ruta.slice(0, i + 1) })),
+  ];
+
+  const vacia = !cargando && !error && contenido.carpetas.length === 0 && contenido.planos.length === 0;
 
   /* ---------- Render ---------- */
 
@@ -211,8 +220,24 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
       >
         <header className="planos-header">
           <div>
-            <p className="eyebrow eyebrow-dark">Planos</p>
-            <h2 id="planos-titulo">{titulo}</h2>
+            <nav className="planos-migas" aria-label="Ruta de carpetas">
+              {migas.map((miga, i) => {
+                const actual = i === migas.length - 1;
+                return (
+                  <span key={miga.segmentos.join('/') || 'raiz'}>
+                    {i > 0 && <span className="planos-migas-sep">›</span>}
+                    {actual ? (
+                      <span className="planos-migas-actual">{miga.nombre}</span>
+                    ) : (
+                      <button type="button" className="link-button" onClick={() => setRuta(miga.segmentos)}>
+                        {miga.nombre}
+                      </button>
+                    )}
+                  </span>
+                );
+              })}
+            </nav>
+            <h2 id="planos-titulo">{describirCarpeta(ruta)}</h2>
           </div>
           <button className="button button-secondary" type="button" onClick={onCerrar}>
             Cerrar
@@ -222,7 +247,7 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
         <div className="planos-body">
           <aside className="planos-lista">
             {cargando ? (
-              <div className="state-message">Cargando planos…</div>
+              <div className="state-message">Cargando…</div>
             ) : error ? (
               <div className="state-message state-error">
                 {error}
@@ -231,14 +256,36 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
                 </button>
               </div>
             ) : (
-              grupos.map((grupo) => (
-                <div className="planos-grupo" key={grupo.clave}>
-                  <h3>{grupo.titulo}</h3>
-                  {grupo.planos.length === 0 ? (
-                    <p className="planos-vacio">Sin planos.</p>
-                  ) : (
+              <>
+                {contenido.carpetas.length > 0 && (
+                  <div className="planos-grupo">
+                    <h3>Carpetas</h3>
                     <ul>
-                      {grupo.planos.map((plano) => (
+                      {contenido.carpetas.map((carpeta) => (
+                        <li key={carpeta.nombre}>
+                          <button
+                            type="button"
+                            className="planos-item"
+                            onClick={() => setRuta(carpeta.segmentos)}
+                            aria-label={`Abrir carpeta ${carpeta.nombre}`}
+                          >
+                            <span className="planos-tipo planos-tipo-carpeta">
+                              {NIVELES[carpeta.segmentos.length - 1]}
+                            </span>
+                            <span className="planos-nombre">{carpeta.nombre}</span>
+                            <span className="planos-tamano">›</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {contenido.planos.length > 0 && (
+                  <div className="planos-grupo">
+                    <h3>Ficheros</h3>
+                    <ul>
+                      {contenido.planos.map((plano) => (
                         <li key={plano.ruta}>
                           <button
                             type="button"
@@ -254,14 +301,16 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
                         </li>
                       ))}
                     </ul>
-                  )}
-                </div>
-              ))
+                  </div>
+                )}
+
+                {vacia && <p className="planos-vacio">Carpeta vacía.</p>}
+              </>
             )}
 
-            {editMode && (
+            {editMode && ruta.length > 0 && (
               <form className="planos-subida" onSubmit={subir}>
-                <h3>Subir plano</h3>
+                <h3>Subir a {describirCarpeta(ruta)}</h3>
                 <input
                   ref={inputFichero}
                   type="file"
@@ -272,15 +321,6 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
                     setMensajeSubida(null);
                   }}
                 />
-                {area && (
-                  <label>
-                    Guardar en
-                    <select value={destino} onChange={(event) => setDestino(event.target.value)}>
-                      <option value="seccion">Sección {seccion}</option>
-                      <option value="area">Área {area}</option>
-                    </select>
-                  </label>
-                )}
                 <button className="button button-full" type="submit" disabled={!fichero || subiendo}>
                   {subiendo ? 'Subiendo…' : 'Subir'}
                 </button>
@@ -295,16 +335,14 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
                 )}
               </form>
             )}
+
+            {editMode && ruta.length === 0 && (
+              <p className="planos-vacio">Entra en una sección para subir planos.</p>
+            )}
           </aside>
 
           <section className="planos-visor">
-            {!cargando && !error && total === 0 ? (
-              <div className="state-message">
-                {editMode
-                  ? 'Esta sección no tiene planos. Puedes subir uno desde la izquierda.'
-                  : 'Esta sección no tiene planos. Para subir uno, entra en «Modificar datos».'}
-              </div>
-            ) : seleccionado ? (
+            {seleccionado ? (
               <>
                 <div className="planos-visor-barra">
                   <strong title={seleccionado.ruta}>{seleccionado.nombre}</strong>
@@ -341,6 +379,14 @@ export default function PlanosModal({ seccion, area, editMode, onCerrar }) {
                   </div>
                 ) : null}
               </>
+            ) : !cargando && !error ? (
+              <div className="state-message">
+                {contenido.carpetas.length > 0
+                  ? 'Esta carpeta no tiene ficheros propios. Entra en una de sus carpetas.'
+                  : editMode && ruta.length > 0
+                    ? 'No hay planos aquí. Puedes subir uno desde la izquierda.'
+                    : 'No hay planos aquí. Para subir uno, entra en «Modificar datos».'}
+              </div>
             ) : null}
           </section>
         </div>

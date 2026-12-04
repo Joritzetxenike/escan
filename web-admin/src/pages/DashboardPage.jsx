@@ -14,9 +14,14 @@ export default function DashboardPage() {
   const [updatedLocation, setUpdatedLocation] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [summaryError, setSummaryError] = useState(null);
-  /* { seccion, area? } de los planos abiertos, o null */
+  /* Carpeta en la que se abren los planos ([seccion, area?, subzona?]), o null */
   const [planos, setPlanos] = useState(null);
   const cerrarPlanos = useCallback(() => setPlanos(null), []);
+  const abrirPlanos = useCallback(
+    ({ seccion, area, subzona }) =>
+      setPlanos([seccion, area, subzona].filter(Boolean)),
+    [],
+  );
 
   const loadSummary = useCallback(async () => {
     setLoadingSummary(true);
@@ -108,7 +113,7 @@ export default function DashboardPage() {
                 selectedLocation={selectedLocation}
                 onSelect={setSelectedLocation}
                 updatedLocation={updatedLocation}
-                onVerPlanos={setPlanos}
+                onVerPlanos={abrirPlanos}
               />
             </div>
 
@@ -118,7 +123,7 @@ export default function DashboardPage() {
                 location={selectedLocation}
                 editMode={editMode}
                 onUpdated={handleStatusUpdated}
-                onVerPlanos={setPlanos}
+                onVerPlanos={abrirPlanos}
               />
             )}
           </div>
@@ -127,9 +132,8 @@ export default function DashboardPage() {
 
       {planos && (
         <PlanosModal
-          key={`${planos.seccion}-${planos.area ?? ''}`}
-          seccion={planos.seccion}
-          area={planos.area}
+          key={planos.join('/')}
+          inicio={planos}
           editMode={editMode}
           onCerrar={cerrarPlanos}
         />

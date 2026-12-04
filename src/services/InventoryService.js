@@ -187,6 +187,21 @@ const InventoryService = {
   },
 
   /**
+   * ¿Hay algo contado en este dispositivo para la ubicación?
+   * Se mira el CSV local (la fuente de verdad de lo contado
+   * aquí), así que funciona sin conexión. Sirve para dejar
+   * cambiar de ubicación activa cuando no se ha contado nada.
+   */
+  async tieneArticulosContados(ubicacion) {
+
+    const registros =
+      await CsvProvider.obtenerArticulosUbicacion(ubicacion);
+
+    return registros.length > 0;
+
+  },
+
+  /**
    * Cantidad ya contada de un artículo en la ubicación según
    * el CSV local (fuente de verdad), o `null` si no está.
    * Sirve para avisar del código repetido y poder sumar.

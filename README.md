@@ -121,6 +121,9 @@ El escáner requiere que un mismo código se lea **3 veces consecutivas en 1200m
    - El dispositivo solo puede tener **una ubicación activa**. Si ya hay una
      abierta, se permite volver a cargar la misma, pero se rechaza cualquier
      otra hasta terminarla. El bloqueo cubre cámara y entrada manual.
+   - **Excepción**: si en la ubicación activa no se ha contado nada en este
+     móvil (su CSV está vacío), se libera y se puede cargar otra. Funciona sin
+     conexión (`InventoryService.tieneArticulosContados`).
    - La ubicación activa se guarda en `ubicacion-activa.json`; al arrancar se
      consulta la nube para saber si ya está en `Fin`. Si lo está, se libera.
 2. **Home** → "Escanear artículo" (o botón `+` para introducción manual) → `procesarArticulo()`:
@@ -296,7 +299,8 @@ no se borra al cerrar sesión ni al reiniciar la app.
 - Al arrancar, `HomeLogic` recupera el código y consulta la nube con
   `InventoryService.estaUbicacionFinalizada()`.
 - Si la ubicación sigue abierta, queda restaurada y no se puede escanear otra
-  distinta. Volver a escanear la misma sí se permite.
+  distinta, salvo que no tenga nada contado en este móvil (CSV vacío): entonces
+  se libera al cargar otra. Volver a escanear la misma sí se permite.
 - Si la nube la devuelve en `Fin`, se borra el fichero y queda libre.
 - Sin conexión manda la cola de finalizaciones pendientes, igual que en el
   resto de comprobaciones de estado.
@@ -834,34 +838,47 @@ Si el puerto 80 está ocupado: `$env:PANEL_PUERTO=8080` antes del script.
 La web compilada lleva la URL y la clave pública de `.env.local`; si cambian,
 volver a lanzar el script.
 
-### Planos de sección / área
+### Planos e imágenes por carpetas (sección › área › ubicación)
 
-Botón **Planos** en cada sección del árbol y en el detalle de una ubicación (ahí
-muestra los de su sección y los de su área). Se abren dentro del panel: los PDF
-con el visor del navegador (zoom, páginas, imprimir) y las imágenes ajustadas a la
-ventana (clic para tamaño real). También «Abrir en pestaña nueva» y «Descargar».
+Los planos se organizan en el bucket **privado** `planos` de Supabase Storage con
+una carpeta por nivel del código de ubicación, y se navegan como carpetas:
 
-- Se guardan en el bucket **privado** `planos` de Supabase Storage, una carpeta
-  por sección y, opcional, una subcarpeta por área:
-  `LIN2/plano general.pdf`, `LIN2/A01/detalle.jpg`. Varios ficheros por carpeta.
+```
+planos/
+├── CARP/                 planos de la sección
+│   └── A01/              planos del área
+│       └── Z05/          imágenes de la ubicación CARP-A01-Z05
+```
+
+- **Navegación** (panel y app): se ve solo el contenido de la carpeta actual,
+  primero sus subcarpetas y luego sus ficheros. Arriba, la ruta
+  (`Planos › CARP › A01 › Z05`): un toque en cualquier nivel sube a él.
+- **Dónde empieza**: desde una ubicación (detalle del panel, Home del móvil o el
+  modal del CSV) en la carpeta de esa ubicación; desde una sección (árbol del
+  panel, pestaña Estado) en la carpeta de la sección.
 - Formatos: PDF, PNG, JPG, WEBP. Máximo 50 MB.
-- **Subir**: desde el propio visor en modo edición (si ya existe uno con el mismo
-  nombre, pregunta antes de sustituirlo) o a mano en Supabase → Storage → `planos`
-  (la carpeta con el nombre exacto de la sección, en mayúsculas).
-- Solo los administradores pueden listar, ver, subir y borrar; la clave pública de
-  la app móvil no tiene acceso. El panel usa URLs firmadas que caducan en 1 h.
-- Migración: `supabase/migrations/20261118000200_planos_storage.sql`.
 
-**En la app móvil** (solo consulta, con conexión): botón **Planos** junto a
-«Ubicación actual» en Home (planos de su sección y de su área), en cada sección
-de la pestaña Estado y en la cabecera del modal del CSV de la pestaña Lista
-(sección y área de esa ubicación). Los PDF se abren fuera de la app (navegador o visor de PDF
-del móvil); las imágenes se ven dentro, con «Abrir en el navegador» para hacer
-zoom. Sin conexión avisa «Necesitas conexión para ver los planos». Código:
+**Panel web**: botón **Planos** en cada sección del árbol y en el detalle de una
+ubicación. Los PDF se ven con el visor del navegador (zoom, páginas, imprimir) y
+las imágenes ajustadas a la ventana (clic para tamaño real); también «Abrir en
+pestaña nueva» y «Descargar».
+- **Subir** (modo edición): va **a la carpeta en la que se está**. Para la
+  imagen de una ubicación, abrir los planos desde su detalle y subir; la carpeta
+  se crea sola. Si ya existe un fichero con el mismo nombre, pregunta antes de
+  sustituirlo. En la raíz («Planos») no se sube.
+- También a mano en Supabase → Storage → `planos`, respetando la estructura
+  (carpetas con el nombre exacto, en mayúsculas).
+- Escriben solo los administradores; URLs firmadas que caducan en 1 h.
+  Migración: `supabase/migrations/20261118000200_planos_storage.sql`.
+
+**App móvil** (solo consulta, con conexión): botón **Planos** junto a «Ubicación
+actual» en Home, en la cabecera del modal del CSV (Lista) y en cada sección de
+Estado. Los PDF se abren fuera de la app (navegador o visor de PDF del móvil); las
+imágenes se ven dentro, con «Abrir en el navegador» para hacer zoom. Sin conexión
+avisa «Necesitas conexión para ver los planos». Código:
 `src/services/planosService.js` y `src/components/PlanosModal.js`. Necesita la
-migración `20261121000000_planos_lectura_movil.sql`, que da **solo lectura** del
-bucket a la clave pública: quien tenga la clave del APK puede ver los planos
-(subir y borrar siguen siendo solo del panel).
+migración `20261121000000_planos_lectura_movil.sql` (**solo lectura** del bucket
+para la clave pública: quien tenga la clave del APK puede ver los planos).
 
 ---
 

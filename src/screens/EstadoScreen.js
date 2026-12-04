@@ -709,7 +709,7 @@ export default function EstadoScreen({ navigation }) {
       {planosSeccion && (
         <PlanosModal
           visible
-          seccion={planosSeccion}
+          inicio={[planosSeccion]}
           onCerrar={() => setPlanosSeccion(null)}
         />
       )}

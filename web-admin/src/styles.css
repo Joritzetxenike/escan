@@ -676,6 +676,28 @@ tbody tr:hover,
   font-size: 1.15rem;
 }
 
+.planos-migas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+
+.planos-migas-sep {
+  margin: 0 6px;
+  color: var(--muted);
+}
+
+.planos-migas-actual {
+  color: #1e2a35;
+  font-weight: 700;
+}
+
+.planos-tipo-carpeta {
+  background: #6b8aa3;
+}
+
 .planos-body {
   display: grid;
   min-height: 0;

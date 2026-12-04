@@ -236,7 +236,7 @@ describe('ArticulosModal', () => {
     expect(existeTestID('planos-modal')).toBe(false);
   });
 
-  test('con conPlanos abre los planos de la sección y el área de la ubicación', async () => {
+  test('con conPlanos abre los planos en la carpeta de la ubicación', async () => {
     InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
 
     await montar({
@@ -247,8 +247,7 @@ describe('ArticulosModal', () => {
 
     const modal = () => renderer.root.findByProps({ testID: 'planos-modal' });
 
-    expect(modal().props.seccion).toBe('CARP');
-    expect(modal().props.area).toBe('A01');
+    expect(modal().props.inicio).toEqual(['CARP', 'A01', 'Z05']);
     expect(modal().props.visible).toBe(false);
 
     pulsar('btn-planos-csv');

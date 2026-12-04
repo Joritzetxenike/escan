@@ -422,6 +422,23 @@ describe('InventoryService', () => {
   // obtenerCantidadGuardada
   // =====================================================
 
+  describe('tieneArticulosContados', () => {
+
+    test('true si el CSV de la ubicación tiene filas', async () => {
+      mockArchivos['file:///test/A1.csv'] = 'A1,123456,5';
+
+      expect(await InventoryService.tieneArticulosContados('A1')).toBe(true);
+    });
+
+    test('false si no hay CSV o está vacío', async () => {
+      expect(await InventoryService.tieneArticulosContados('A1')).toBe(false);
+
+      mockArchivos['file:///test/A1.csv'] = '';
+      expect(await InventoryService.tieneArticulosContados('A1')).toBe(false);
+    });
+
+  });
+
   describe('obtenerCantidadGuardada', () => {
 
     test('devuelve la cantidad del artículo ya contado en el CSV', async () => {

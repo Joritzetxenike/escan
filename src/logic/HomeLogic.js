@@ -322,13 +322,15 @@ export function useHomeLogic(navigation) {
    * PLANOS
    * =====================================================
    *
-   * Los de la sección y el área de la ubicación actual
-   * (`SECCION-AREA-SUBZONA`). Solo consulta y con conexión:
+   * El navegador de planos empieza en la carpeta de la
+   * ubicación actual (`SECCION/AREA/SUBZONA`) y desde ahí se
+   * sube al área o a la sección. Solo consulta y con conexión:
    * el aviso de "sin conexión" lo da el propio modal.
    * ===================================================== */
 
-  const [planosSeccion = null, planosArea = null] =
-    ubicacion ? ubicacion.split('-') : [];
+  const planosInicio = ubicacion
+    ? ubicacion.split('-').filter(Boolean).slice(0, 3)
+    : [];
 
   const abrirPlanos = () => {
 
@@ -451,6 +453,39 @@ export function useHomeLogic(navigation) {
 
     if (codigoNormalizado === ubicacionActiva) {
       return true;
+    }
+
+    /* ---------- Ubicación activa sin nada contado ----------
+       Si en este dispositivo no se ha contado ningún artículo en
+       la ubicación activa (su CSV está vacío), no hay nada que
+       terminar: se libera y se deja cargar la nueva. Es local,
+       así que funciona sin conexión. Ante un error, se mantiene
+       el bloqueo. */
+
+    let tieneContados = true;
+
+    try {
+
+      tieneContados =
+        await InventoryService.tieneArticulosContados(
+          ubicacionActiva
+        );
+
+    } catch (e) {
+
+      console.error(
+        'No se pudo comprobar si la ubicación activa tiene artículos:',
+        e
+      );
+
+    }
+
+    if (!tieneContados) {
+
+      await liberarUbicacionActiva(ubicacionActiva);
+
+      return true;
+
     }
 
     let finalizada = false;
@@ -1124,9 +1159,7 @@ InventoryService.crearMovimiento(
 
     mostrarPlanos,
 
-    planosSeccion,
-
-    planosArea,
+    planosInicio,
 
     abrirPlanos,
 

@@ -30,8 +30,8 @@ import PlanosModal from './PlanosModal';
  * Con la ubicación terminada (`Fin`) el detalle se abre igual,
  * pero en solo lectura: se puede consultar, no modificar.
  *
- *   conPlanos          muestra en la cabecera el botón de planos
- *                      de la sección y el área de la ubicación
+ *   conPlanos          muestra en la cabecera el botón de planos,
+ *                      que abre la carpeta de la ubicación
  * ======================================================= */
 
 export default function ArticulosModal({
@@ -103,9 +103,11 @@ export default function ArticulosModal({
     onCancelarEdicion?.();
   };
 
-  /* Sección y área salen del código `SECCION-AREA-SUBZONA` */
-  const [planosSeccion = null, planosArea = null] =
-    String(codigo ?? '').split('-');
+  /* Carpeta de planos de la ubicación: `SECCION/AREA/SUBZONA` */
+  const planosInicio = String(codigo ?? '')
+    .split('-')
+    .filter(Boolean)
+    .slice(0, 3);
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onCerrar}>
@@ -114,12 +116,12 @@ export default function ArticulosModal({
           <View style={styles.cabecera}>
             <Text style={styles.title}>{titulo}</Text>
 
-            {conPlanos && planosSeccion && (
+            {conPlanos && planosInicio.length > 0 && (
               <TouchableOpacity
                 style={styles.botonPlanos}
                 onPress={() => setVerPlanos(true)}
                 accessibilityRole="button"
-                accessibilityLabel={`Ver planos de ${planosSeccion}`}
+                accessibilityLabel={`Ver planos de ${planosInicio.join('-')}`}
                 hitSlop={8}
                 testID="btn-planos-csv"
               >
@@ -309,11 +311,10 @@ export default function ArticulosModal({
 
       {/* ---------- PLANOS DE LA SECCIÓN / ÁREA ---------- */}
 
-      {conPlanos && planosSeccion && (
+      {conPlanos && planosInicio.length > 0 && (
         <PlanosModal
           visible={visible && verPlanos}
-          seccion={planosSeccion}
-          area={planosArea}
+          inicio={planosInicio}
           onCerrar={() => setVerPlanos(false)}
         />
       )}
