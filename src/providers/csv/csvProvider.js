@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import InventoryDataProvider from '../InventoryDataProvider';
+import { parsearCsv, serializarCsv } from '../../helpers/csvFormato';
 
 const DIR = FileSystem.documentDirectory;
 
@@ -13,31 +14,11 @@ const safeName = (name) =>
 const getUbicacionPath = (ubicacion) =>
   `${DIR}${safeName(ubicacion)}.csv`;
 
-const parseRegistros = (csv) => {
-  if (!csv) return [];
+/* Formato (separador `;`, compatibilidad con los CSV con `,`):
+   ver src/helpers/csvFormato.js, compartido con csvHelper. */
+const parseRegistros = parsearCsv;
 
-  return csv
-    .split('\n')
-    .filter(line => line.trim() !== '')
-    .map(line => {
-      const [ubicacion, articulo, cantidad, matricula] = line.split(',');
-
-      return {
-        ubicacion,
-        articulo,
-        cantidad: Number(cantidad),
-        /* Los CSV antiguos no traen esta columna. */
-        matricula: matricula ?? '',
-      };
-    });
-};
-
-const serializeRegistros = (registros) =>
-  registros
-    .map(r =>
-      `${r.ubicacion},${r.articulo},${r.cantidad},${r.matricula ?? ''}`
-    )
-    .join('\n');
+const serializeRegistros = serializarCsv;
 
 /* =======================================================
  * IMPLEMENTACIÓN

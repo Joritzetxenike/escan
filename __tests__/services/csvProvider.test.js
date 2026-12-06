@@ -237,7 +237,7 @@ describe('CsvProvider', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,5,1234'
+        'A1;123456;5;1234'
       );
 
     });
@@ -266,7 +266,7 @@ describe('CsvProvider', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,20,1234\nA1,999999,10,'
+        'A1;123456;20;1234\nA1;999999;10;'
       );
 
     });
@@ -295,7 +295,7 @@ describe('CsvProvider', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,5,\nA1,999999,10,5678'
+        'A1;123456;5;\nA1;999999;10;5678'
       );
 
     });
@@ -330,7 +330,7 @@ describe('CsvProvider', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,999999,10,'
+        'A1;999999;10;'
       );
 
     });

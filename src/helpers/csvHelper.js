@@ -1,5 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { parsearCsv, serializarCsv } from './csvFormato';
+
 const DIR = FileSystem.documentDirectory;
 
 const safeName = (name) =>
@@ -11,28 +13,11 @@ export const nombreCsvUbicacion = (ubicacion) =>
 const filePathForUbicacion = (ubicacion) =>
   `${DIR}${nombreCsvUbicacion(ubicacion)}`;
 
-/* ---------- PARSER ---------- */
-const parseCsv = (csv) => {
-  if (!csv) return [];
-  return csv
-    .split('\n')
-    .filter(line => line.trim() !== '')
-    .map(line => {
-      const [ubicacion, articulo, cantidad, matricula] = line.split(',');
-      return {
-        ubicacion,
-        articulo,
-        cantidad: Number(cantidad),
-        /* Los CSV antiguos no traen esta columna. */
-        matricula: matricula ?? '',
-      };
-    });
-};
+/* Formato (separador `;`, compatibilidad con los CSV con `,`):
+   ver ./csvFormato.js, compartido con CsvProvider. */
+const parseCsv = parsearCsv;
 
-const toCsv = (rows) =>
-  rows.map(r =>
-    `${r.ubicacion},${r.articulo},${r.cantidad},${r.matricula ?? ''}`
-  ).join('\n');
+const toCsv = serializarCsv;
 
 /* ---------- LECTURA ---------- */
 export const leerCsvUbicacion = async (ubicacion) => {

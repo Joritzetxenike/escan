@@ -184,7 +184,7 @@ correcto (se conserva su posición real en el CSV).
 Desde la lista de artículos, el modal de cantidad, el aviso de artículo repetido
 y los **últimos artículos escaneados** se muestran **Descripción** y **Unidad**
 cuando el maestro local las conoce. El CSV sigue teniendo el mismo formato
-(`ubicacion,articulo,cantidad,matricula`): esos datos se enriquecen en memoria
+(`ubicacion;articulo;cantidad;matricula`): esos datos se enriquecen en memoria
 por código y, si faltan, se muestran como `—`.
 
 ### EstadoScreen (resumen + lista)
@@ -268,7 +268,7 @@ El estado se deduce de una sonda ligera a Supabase
 finalizar:
 
 ```
-1. CSV local            → fuente local de verdad (una fila: ubicacion,articulo,cantidad,matricula)
+1. CSV local            → fuente local de verdad (una fila: ubicacion;articulo;cantidad;matricula)
 2. Cola de pendientes  → solo si no hay conexión, o si la petición falla por red
 3. Supabase             → solo si hay conexión
 4. Confirmación         → la operación sale de la cola
@@ -282,7 +282,11 @@ finalizar:
 
 ### Matrícula en el CSV
 
-- Formato de fila: `ubicacion,articulo,cantidad,matricula`.
+- Formato de fila: `ubicacion;articulo;cantidad;matricula`, separado por `;`
+  para que Excel en español lo abra en columnas. El formato vive en
+  `src/helpers/csvFormato.js` (lo usan `CsvProvider` y `csvHelper`).
+- Los CSV antiguos separados por `,` se siguen leyendo (cada línea con su
+  separador) y pasan a `;` en cuanto se guarda algo en esa ubicación.
 - La matrícula es la del operario identificado en ese momento; se actualiza al
   guardar o editar la cantidad, de modo que queda constancia del último cambio.
 - Los CSV antiguos de 3 columnas se siguen leyendo: su matrícula se interpreta

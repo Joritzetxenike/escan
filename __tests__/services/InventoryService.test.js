@@ -269,7 +269,7 @@ describe('InventoryService', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,10,1234'
+        'A1;123456;10;1234'
       );
 
       expect(pendientesService.encolar).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe('InventoryService', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,10,1234'
+        'A1;123456;10;1234'
       );
 
       expect(
@@ -388,7 +388,7 @@ describe('InventoryService', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,123456,3,1234'
+        'A1;123456;3;1234'
       );
 
       expect(resultado.pendiente).toBe(false);
@@ -757,7 +757,7 @@ describe('InventoryService', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,999999,10,'
+        'A1;999999;10;'
       );
 
       expect(resultado).toEqual({
@@ -787,7 +787,7 @@ describe('InventoryService', () => {
         FileSystem.writeAsStringAsync
       ).toHaveBeenCalledWith(
         'file:///test/A1.csv',
-        'A1,999999,10,'
+        'A1;999999;10;'
       );
 
       expect(pendientesService.encolar).toHaveBeenCalledWith(
