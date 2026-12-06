@@ -44,6 +44,17 @@ describe('csvFormato', () => {
       .toBe('A1;123456;5;\nA1;999999;10;5678');
   });
 
+  test('las cantidades con decimales se escriben con coma', () => {
+    expect(
+      serializarCsv([{ ubicacion: 'A1', articulo: 'K1', cantidad: 2.5, matricula: '9' }])
+    ).toBe('A1;K1;2,5;9');
+  });
+
+  test('lee cantidades con coma o punto decimal', () => {
+    expect(parsearCsv('A1;K1;2,5;9\nA1;K2;3.75;9\nA1;U1;12;9').map((f) => f.cantidad))
+      .toEqual([2.5, 3.75, 12]);
+  });
+
   test('vacío → sin filas', () => {
     expect(parsearCsv('')).toEqual([]);
     expect(parsearCsv(null)).toEqual([]);

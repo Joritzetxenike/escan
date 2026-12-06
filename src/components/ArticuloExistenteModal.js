@@ -1,6 +1,7 @@
 import { Modal, View, Text, TouchableOpacity } from 'react-native';
 
 import { styles } from '../styles/styles';
+import { formatearCantidad } from '../helpers/cantidadHelper';
 
 /* =====================================================
  * MODAL DE ARTÍCULO YA CONTADO
@@ -42,7 +43,17 @@ export default function ArticuloExistenteModal({
           </Text>
 
           <Text style={styles.modalMensaje}>
-            {`El artículo ${articulo} ya está en la ubicación ${ubicacion} con cantidad ${cantidad}. ¿Qué quieres hacer?`}
+            {`El artículo ${articulo} ya está en la ubicación ${ubicacion} con cantidad ${formatearCantidad(cantidad)}. ¿Qué quieres hacer?`}
+          </Text>
+
+          {/* Qué hace cada botón con la cantidad que ya había:
+              un Sobrescribir por error no tiene deshacer. */}
+          <Text style={styles.modalFila} testID="explica-sumar">
+            {`Sumar: lo que escribas se añade a ${formatearCantidad(cantidad)}`}
+          </Text>
+
+          <Text style={styles.modalFila} testID="explica-sobrescribir">
+            {`Sobrescribir: lo que escribas sustituye a ${formatearCantidad(cantidad)}`}
           </Text>
 
           <Text style={styles.modalFila}>

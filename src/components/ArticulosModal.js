@@ -5,6 +5,7 @@ import { colors } from '../styles/styles';
 
 import InventoryService from '../services/InventoryService';
 import PlanosModal from './PlanosModal';
+import { admiteDecimales, formatearCantidad } from '../helpers/cantidadHelper';
 
 /* =======================================================
  * ARTÍCULOS DE UNA UBICACIÓN (Lista y Estado)
@@ -180,7 +181,7 @@ export default function ArticulosModal({
                       onPress={() => onIniciarEdicion?.(index)}
                       disabled={!onIniciarEdicion}
                       accessibilityRole="button"
-                      accessibilityLabel={`Artículo ${item.articulo}, cantidad ${item.cantidad ?? 0}`}
+                      accessibilityLabel={`Artículo ${item.articulo}, cantidad ${formatearCantidad(item.cantidad ?? 0)}`}
                       testID={`fila-articulo-${index}`}
                     >
                       {/* Sin numberOfLines: el código se ve entero */}
@@ -188,7 +189,7 @@ export default function ArticulosModal({
                         {item.articulo}
                       </Text>
                       <Text style={[styles.cantidad, styles.colCantidad]}>
-                        {item.cantidad ?? 0}
+                        {formatearCantidad(item.cantidad ?? 0)}
                       </Text>
                       {onIniciarEdicion && (
                         <MaterialIcons name="chevron-right" size={22} color={colors.textSecondary} />
@@ -258,14 +259,14 @@ export default function ArticulosModal({
               {puedeEditar ? (
                 <TextInput
                   style={styles.inputCantidad}
-                  keyboardType="numeric"
+                  keyboardType={admiteDecimales(seleccionado.unidad) ? 'decimal-pad' : 'number-pad'}
                   value={editandoValor}
                   onChangeText={onChangeValor}
                   selectTextOnFocus
                   testID="input-cantidad-detalle"
                 />
               ) : (
-                <Text style={styles.valorCantidad}>{seleccionado.cantidad ?? 0}</Text>
+                <Text style={styles.valorCantidad}>{formatearCantidad(seleccionado.cantidad ?? 0)}</Text>
               )}
 
               {finalizada && (

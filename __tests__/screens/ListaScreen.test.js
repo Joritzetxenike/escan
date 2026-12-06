@@ -124,7 +124,11 @@ describe('ListaScreen', () => {
 
     jest.clearAllMocks();
 
-    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    /* Por defecto se acepta la confirmación de Exportar
+       («Terminar»); el resto de avisos no pulsan nada. */
+    jest.spyOn(Alert, 'alert').mockImplementation((titulo, mensaje, botones) => {
+      botones?.find((boton) => boton.text === 'Terminar')?.onPress?.();
+    });
 
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -193,6 +197,46 @@ describe('ListaScreen', () => {
   // =====================================================
   // COMPARTIR CUANDO YA ESTÁ CERRADA
   // =====================================================
+
+  it('pide confirmación antes de terminar la ubicación', async () => {
+
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    await montar();
+    await abrirPorNombre();
+    await presionar('exportar-csv');
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      `¿Terminar ${UBICACION}?`,
+      expect.stringContaining('Ya no se podrán añadir ni corregir'),
+      expect.arrayContaining([
+        expect.objectContaining({ text: 'Cancelar' }),
+        expect.objectContaining({ text: 'Terminar' }),
+      ]),
+      expect.objectContaining({ cancelable: true })
+    );
+
+    expect(InventoryService.finalizarUbicacion)
+      .toHaveBeenCalledWith(UBICACION);
+    expect(Sharing.shareAsync).toHaveBeenCalled();
+  });
+
+  it('si se cancela la confirmación, no termina ni comparte', async () => {
+
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    Alert.alert.mockImplementation((titulo, mensaje, botones) => {
+      botones?.find((boton) => boton.text === 'Cancelar')?.onPress?.();
+    });
+
+    await montar();
+    await abrirPorNombre();
+    await presionar('exportar-csv');
+
+    expect(InventoryService.finalizarUbicacion).not.toHaveBeenCalled();
+    expect(ubicacionActivaService.limpiarSiCoincide).not.toHaveBeenCalled();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+  });
 
   it('comparte sin volver a cerrar si la ubicación ya está cerrada', async () => {
 
@@ -401,8 +445,8 @@ describe('ListaScreen', () => {
     await presionar('guardar-0');
 
     expect(Alert.alert).toHaveBeenCalledWith(
-      'Error',
-      'Introduce una cantidad válida'
+      'Cantidad no válida',
+      expect.any(String)
     );
 
     expect(InventoryService.actualizarMovimiento)

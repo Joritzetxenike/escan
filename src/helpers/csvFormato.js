@@ -18,7 +18,14 @@
  *
  * Los CSV antiguos de 3 columnas (sin matrícula) también se
  * leen: la matrícula queda vacía.
+ *
+ * Cantidad con COMA decimal (`2,5`): es lo que espera Excel en
+ * español y no choca con el separador `;`. Se lee con coma o con
+ * punto. Las líneas antiguas separadas por `,` nunca llevaban
+ * decimales, así que no hay ambigüedad.
  * ======================================================= */
+
+import { formatearCantidad } from './cantidadHelper';
 
 export const SEPARADOR = ';';
 
@@ -41,7 +48,7 @@ export const parsearCsv = (texto) => {
       return {
         ubicacion,
         articulo,
-        cantidad: Number(cantidad),
+        cantidad: Number(String(cantidad ?? '').replace(',', '.')),
         matricula: matricula ?? '',
       };
     });
@@ -50,7 +57,12 @@ export const parsearCsv = (texto) => {
 export const serializarCsv = (filas) =>
   filas
     .map((f) =>
-      [f.ubicacion, f.articulo, f.cantidad, f.matricula ?? ''].join(SEPARADOR)
+      [
+        f.ubicacion,
+        f.articulo,
+        formatearCantidad(f.cantidad),
+        f.matricula ?? '',
+      ].join(SEPARADOR)
     )
     .join('\n');
 

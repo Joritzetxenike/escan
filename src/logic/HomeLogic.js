@@ -7,6 +7,7 @@ import ubicacionActivaService from '../services/ubicacionActivaService';
 // import maestrosService from '../services/maestrosService'; // COMENTADO - emergencia
 import useConectividad from './useConectividad';
 import { esUbicacionTerminada } from '../helpers/redHelper';
+import { sumarCantidades, validarCantidad } from '../helpers/cantidadHelper';
 
 export function useHomeLogic(navigation) {
 
@@ -981,11 +982,25 @@ export function useHomeLogic(navigation) {
       /* Al sumar, lo tecleado se añade a lo que ya había en el
          CSV; en cualquier otro caso, es la cantidad a guardar. */
 
+      /* `sumarCantidades` redondea a 2 decimales: con decimales,
+         0,1 + 0,2 daría 0,30000000000000004. */
       const cantidadFinal =
         modoGuardar === 'sumar' &&
         cantidadExistente != null
-          ? cantidadExistente + cantidad
+          ? sumarCantidades(cantidadExistente, cantidad)
           : cantidad;
+
+      /* El modal ya validó lo tecleado; al sumar se valida
+         también el total (p. ej. que no pase del máximo). */
+      const totalValido = validarCantidad(
+        cantidadFinal,
+        detalleArticulo?.unidad
+      );
+
+      if (!totalValido.ok) {
+        Alert.alert('Cantidad no válida', totalValido.mensaje);
+        return;
+      }
 
       const movimiento =
 InventoryService.crearMovimiento(
@@ -1125,6 +1140,8 @@ InventoryService.crearMovimiento(
     mostrarExistente,
 
     cantidadExistente,
+
+    modoGuardar,
 
     elegirSumar,
 

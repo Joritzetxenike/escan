@@ -176,4 +176,93 @@ describe('CantidadModal', () => {
 
   });
 
+
+  // =====================================================
+  // DECIMALES SEGÚN LA UNIDAD
+  // =====================================================
+
+  describe('decimales', () => {
+
+    test('en un artículo por peso acepta coma decimal', () => {
+      montar({ unidad: 'K' });
+
+      expect(renderer.root.findByType(TextInput).props.keyboardType).toBe('decimal-pad');
+
+      escribirCantidad('2,5');
+      presionarPorTexto('Confirmar');
+
+      expect(dataProps.onConfirm).toHaveBeenCalledWith(2.5);
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    test('en un artículo por unidades rechaza decimales', () => {
+      montar({ unidad: 'U' });
+
+      expect(renderer.root.findByType(TextInput).props.keyboardType).toBe('number-pad');
+
+      escribirCantidad('2,5');
+      presionarPorTexto('Confirmar');
+
+      expect(Alert.alert).toHaveBeenCalledWith(
+        'Cantidad no válida',
+        'Este artículo va por unidades: escribe un número entero'
+      );
+      expect(dataProps.onConfirm).not.toHaveBeenCalled();
+    });
+
+    test('más de 2 decimales no se acepta', () => {
+      montar({ unidad: 'K' });
+
+      escribirCantidad('2,555');
+      presionarPorTexto('Confirmar');
+
+      expect(dataProps.onConfirm).not.toHaveBeenCalled();
+    });
+
+  });
+
+  // =====================================================
+  // QUÉ QUEDARÁ (ARTÍCULO YA CONTADO)
+  // =====================================================
+
+  describe('qué quedará', () => {
+
+    const textoQuedara = () =>
+      renderer.root.findAllByProps({ testID: 'cantidad-quedara' })
+        .map((n) => textoDe(n))[0];
+
+    test('al sumar enseña el total', () => {
+      montar({ modo: 'sumar', cantidadExistente: 8 });
+
+      escribirCantidad('4');
+
+      expect(textoQuedara()).toBe('Quedará: 12 (8 + 4)');
+    });
+
+    test('al sobrescribir enseña lo que sustituye', () => {
+      montar({ modo: 'sobrescribir', cantidadExistente: 8 });
+
+      escribirCantidad('4');
+
+      expect(textoQuedara()).toBe('Quedará: 4 (antes 8)');
+    });
+
+    test('suma con decimales sin errores de redondeo', () => {
+      montar({ modo: 'sumar', cantidadExistente: 0.1, unidad: 'K' });
+
+      escribirCantidad('0,2');
+
+      expect(textoQuedara()).toBe('Quedará: 0,3 (0,1 + 0,2)');
+    });
+
+    test('en un artículo nuevo no sale', () => {
+      montar();
+
+      escribirCantidad('4');
+
+      expect(textoQuedara()).toBeUndefined();
+    });
+
+  });
+
 });

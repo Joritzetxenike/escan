@@ -24,6 +24,7 @@ import { resumirEstados } from "../helpers/estadosResumenHelper";
 import InventoryService from "../services/InventoryService";
 import ArticulosModal from "../components/ArticulosModal";
 import PlanosModal from "../components/PlanosModal";
+import { formatearCantidad, leerCantidad } from "../helpers/cantidadHelper";
 import EstadoResumen, {
   COLORES_ESTADO,
 } from "../components/EstadoResumen";
@@ -226,13 +227,18 @@ export default function EstadoScreen({ navigation }) {
   };
 
   const handleGuardarCantidad = async (index) => {
-    const cant = Number(nuevaCantidad);
-    if (!Number.isInteger(cant) || cant < 0) {
-      Alert.alert("Error", "Introduce una cantidad válida");
+    const articulo = articulosUbicacion[index];
+
+    /* Misma regla que al contar: decimales (coma o punto, máx. 2)
+       solo si el artículo no va por unidades. */
+    const lectura = leerCantidad(nuevaCantidad, articulo.unidad);
+
+    if (!lectura.ok) {
+      Alert.alert("Cantidad no válida", lectura.mensaje);
       return;
     }
 
-    const articulo = articulosUbicacion[index];
+    const cant = lectura.valor;
     try {
       await InventoryService.actualizarMovimiento({
         ubicacion: articulo.ubicacion,
@@ -696,7 +702,7 @@ export default function EstadoScreen({ navigation }) {
         editandoValor={nuevaCantidad}
         onIniciarEdicion={(index) => {
           setEditandoCantidad(index);
-          setNuevaCantidad(String(articulosUbicacion[index].cantidad ?? 0));
+          setNuevaCantidad(formatearCantidad(articulosUbicacion[index].cantidad ?? 0));
         }}
         onChangeValor={setNuevaCantidad}
         onGuardarEdicion={handleGuardarCantidad}

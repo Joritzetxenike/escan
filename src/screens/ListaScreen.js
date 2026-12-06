@@ -19,6 +19,22 @@ import InventoryService from '../services/InventoryService';
 import ubicacionActivaService from '../services/ubicacionActivaService';
 import UbicacionValidator from '../validators/UbicacionValidator';
 import { nombreCsvUbicacion, leerCsvUbicacion } from '../helpers/csvHelper';
+import { formatearCantidad, leerCantidad } from '../helpers/cantidadHelper';
+
+/* Alert con Cancelar / acción que se puede esperar con `await`.
+   Tocar fuera o el botón atrás cuenta como cancelar. */
+const confirmar = (titulo, mensaje, textoAccion) =>
+  new Promise((resolver) => {
+    Alert.alert(
+      titulo,
+      mensaje,
+      [
+        { text: 'Cancelar', style: 'cancel', onPress: () => resolver(false) },
+        { text: textoAccion, style: 'destructive', onPress: () => resolver(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolver(false) }
+    );
+  });
 
 export default function ListaScreen() {
   const navigation = useNavigation();
@@ -139,6 +155,21 @@ export default function ListaScreen() {
 
       console.error('No se pudo comprobar el estado de la ubicación:', e);
       sigueAbierta = false;
+    }
+
+    /* ---------- Confirmación ----------
+       Exportar TERMINA la ubicación, y desde el móvil ya no se
+       puede reabrir: un toque sin querer no debe bastar. Si se
+       cancela, no se termina ni se comparte. */
+
+    if (sigueAbierta) {
+      const confirmado = await confirmar(
+        `¿Terminar ${ubicacion}?`,
+        'Ya no se podrán añadir ni corregir artículos desde el móvil. Después se abrirá el menú para compartir el CSV.',
+        'Terminar'
+      );
+
+      if (!confirmado) return;
     }
 
     if (sigueAbierta) {
@@ -300,14 +331,18 @@ export default function ListaScreen() {
    */
 
   const guardarCantidad = async (index) => {
-    const cant = Number(nuevaCantidad);
+    const reg = registros[index];
 
-    if (!Number.isInteger(cant) || cant < 0) {
-      Alert.alert('Error', 'Introduce una cantidad válida');
+    /* Misma regla que al contar: decimales (coma o punto, máx. 2)
+       solo si el artículo no va por unidades. */
+    const lectura = leerCantidad(nuevaCantidad, reg.unidad);
+
+    if (!lectura.ok) {
+      Alert.alert('Cantidad no válida', lectura.mensaje);
       return;
     }
 
-    const reg = registros[index];
+    const cant = lectura.valor;
 
     try {
       const finalizada =
@@ -422,7 +457,7 @@ export default function ListaScreen() {
         editandoValor={nuevaCantidad}
         onIniciarEdicion={(index) => {
           setEditandoIndex(index);
-          setNuevaCantidad(String(registros[index].cantidad ?? 0));
+          setNuevaCantidad(formatearCantidad(registros[index].cantidad ?? 0));
         }}
         onChangeValor={setNuevaCantidad}
         onGuardarEdicion={guardarCantidad}

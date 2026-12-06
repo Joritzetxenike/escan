@@ -1253,6 +1253,45 @@ describe('useHomeLogic', () => {
 
   describe('confirmarCantidad', () => {
 
+    test('al sumar con decimales redondea el total', async () => {
+
+      InventoryService.validarUbicacion.mockResolvedValue({
+        ok: true,
+        ubicacion: { ubicacion: 'A1', stat: null },
+      });
+      InventoryService.cargarUbicacion.mockResolvedValue([]);
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'A1');
+      });
+
+      InventoryService.validarArticulo.mockResolvedValue({
+        ok: true,
+        esSIC: false,
+        descripcion: 'CABLE',
+        unidad: 'M',
+      });
+      InventoryService.obtenerCantidadGuardada.mockResolvedValue(0.1);
+      InventoryService.crearMovimiento.mockImplementation((ubicacion, articulo, cantidad) => ({
+        ubicacion, articulo, cantidad,
+      }));
+      InventoryService.guardarMovimiento.mockResolvedValue({ pendiente: false });
+
+      await act(async () => {
+        await current.procesarEscaneo('articulo', 'CAB1');
+      });
+      act(() => {
+        current.elegirSumar();
+      });
+      await act(async () => {
+        await current.confirmarCantidad(0.2);
+      });
+
+      expect(InventoryService.crearMovimiento)
+        .toHaveBeenCalledWith('A1', 'CAB1', 0.3);
+    });
+
+
     test('guarda el movimiento, actualiza últimos y limpia', async () => {
       InventoryService.validarUbicacion.mockResolvedValue({
         ok: true,

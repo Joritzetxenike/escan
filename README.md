@@ -287,6 +287,25 @@ finalizar:
   `src/helpers/csvFormato.js` (lo usan `CsvProvider` y `csvHelper`).
 - Los CSV antiguos separados por `,` se siguen leyendo (cada línea con su
   separador) y pasan a `;` en cuanto se guarda algo en esa ubicación.
+- La cantidad va con **coma decimal** (`2,5`) cuando tiene decimales; se lee con
+  coma o punto.
+
+### Cantidades con decimales
+
+Regla única en `src/helpers/cantidadHelper.js` (contar en Home, corregir en
+Lista y en Estado):
+- Se teclea con coma o punto; **máximo 2 decimales**.
+- Decimales **solo** si la unidad del artículo no es `U` (K, M, M2, L…). Con
+  `U`, o si la copia del maestro no conoce la unidad, la cantidad es entera.
+- Mayor que cero y como mucho 9.999.999.999,99. Al Sumar se redondea a 2
+  decimales.
+- En Supabase `conteo.cant` es `numeric(12,2)` y `guardar_movimiento` recibe
+  `p_cantidad numeric` (migración `20261206000000_conteo_cantidad_decimal.sql`).
+
+Al repetir un artículo ya contado, el aviso explica qué hace Sumar y
+Sobrescribir con la cantidad que había, y el modal de cantidad enseña lo que
+quedará («Quedará: 12 (8 + 4)»). Exportar pide confirmación antes de terminar la
+ubicación.
 - La matrícula es la del operario identificado en ese momento; se actualiza al
   guardar o editar la cantidad, de modo que queda constancia del último cambio.
 - Los CSV antiguos de 3 columnas se siguen leyendo: su matrícula se interpreta

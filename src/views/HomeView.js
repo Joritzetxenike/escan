@@ -10,6 +10,7 @@ import PlanosModal from '../components/PlanosModal';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { styles, colors } from '../styles/styles';
+import { formatearCantidad } from '../helpers/cantidadHelper';
 
 export default function HomeView({
   state,
@@ -250,7 +251,7 @@ export default function HomeView({
                   </View>
 
                   <Text style={styles.ultimoCantidad}>
-                    {`${item.cantidad}${item.unidad ? ` ${item.unidad}` : ''}`}
+                    {`${formatearCantidad(item.cantidad)}${item.unidad ? ` ${item.unidad}` : ''}`}
                   </Text>
 
                 </View>
@@ -377,6 +378,10 @@ export default function HomeView({
         descripcion={state.detalleArticulo?.descripcion}
 
         unidad={state.detalleArticulo?.unidad}
+
+        modo={state.modoGuardar}
+
+        cantidadExistente={state.cantidadExistente}
 
         onConfirm={actions.confirmarCantidad}
 
