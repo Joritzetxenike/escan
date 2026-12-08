@@ -1,6 +1,6 @@
 import React from 'react';
 import { create, act } from 'react-test-renderer';
-import { Text, TouchableOpacity, Alert } from 'react-native';
+import { Text, TouchableOpacity, Alert, KeyboardAvoidingView } from 'react-native';
 
 import ArticulosModal from '../../src/components/ArticulosModal';
 import InventoryService from '../../src/services/InventoryService';
@@ -382,6 +382,27 @@ describe('ArticulosModal', () => {
 
     expect(textos).not.toContain('Exportar');
     expect(textos).not.toContain('Borrar CSV');
+  });
+
+
+  // ---------- Teclado ----------
+
+  test('la lista y la ficha quedan encima del teclado', async () => {
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    await montar({
+      articulos: [{ articulo: 'K1', cantidad: 2.5, dsca: 'CABLE', unidad: 'M' }],
+      editandoIndex: 0,
+      editandoValor: '2,5',
+    });
+
+    const kavs = renderer.root.findAllByType(KeyboardAvoidingView);
+
+    /* Uno para la lista (con el buscador) y otro para la ficha */
+    expect(kavs).toHaveLength(2);
+    expect(kavs[0].findAllByProps({ testID: 'input-buscar-articulo' }).length).toBeGreaterThan(0);
+    expect(kavs[1].findAllByProps({ testID: 'input-cantidad-detalle' }).length).toBeGreaterThan(0);
+    expect(kavs[1].findAllByProps({ testID: 'btn-guardar-detalle' }).length).toBeGreaterThan(0);
   });
 
 });

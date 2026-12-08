@@ -153,6 +153,7 @@ export default function ManualCodeModal({
         <ScrollView
           style={styles.sugerencias}
           keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled
         >
           {sugs.map((sugerido) => (
             <TouchableOpacity

@@ -1,6 +1,7 @@
-import { Modal, View, Text, TouchableOpacity } from 'react-native';
+import { Modal, View, Text, TouchableOpacity, ScrollView } from 'react-native';
 
 import { styles } from '../styles/styles';
+import EvitarTeclado from './EvitarTeclado';
 
 /* =====================================================
  * ESQUELETO COMPARTIDO DE LOS MODALES DE FORMULARIO
@@ -16,6 +17,13 @@ import { styles } from '../styles/styles';
  *
  * `children` es el cuerpo del formulario (los `TextInput` y
  * los rótulos de contexto que necesite cada uno).
+ *
+ * Teclado: `EvitarTeclado` sube el modal al hueco libre, y el
+ * cuerpo va en un `ScrollView` para que, si ese hueco es
+ * pequeño (entrada manual con sugerencias), se desplace en vez
+ * de salirse por arriba. `keyboardShouldPersistTaps="handled"`:
+ * tocar una sugerencia o un botón funciona a la primera, sin
+ * que el primer toque solo cierre el teclado.
  */
 
 export default function ModalFormulario({
@@ -35,15 +43,23 @@ export default function ModalFormulario({
       animationType="fade"
     >
 
+      <EvitarTeclado>
+
       <View style={styles.modalOverlay}>
 
-        <View style={styles.modalBox}>
+        <View style={[styles.modalBox, { maxHeight: '95%' }]}>
 
           <Text style={styles.modalTitulo}>
             {titulo}
           </Text>
 
-          {children}
+          <ScrollView
+            style={{ width: '100%', flexGrow: 0 }}
+            contentContainerStyle={{ alignItems: 'center' }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
 
           {/* ---------- ACCIONES ---------- */}
 
@@ -82,6 +98,8 @@ export default function ModalFormulario({
         </View>
 
       </View>
+
+      </EvitarTeclado>
 
     </Modal>
 

@@ -2,8 +2,11 @@ import React from 'react';
 import { create, act } from 'react-test-renderer';
 import {
   Text,
+  TextInput,
   TouchableOpacity,
   StyleSheet,
+  KeyboardAvoidingView,
+  ScrollView,
 } from 'react-native';
 
 import ModalFormulario from '../../src/components/ModalFormulario';
@@ -246,6 +249,36 @@ describe('ModalFormulario', () => {
 
       expect(texto).toContain('Aceptar');
       expect(texto).not.toContain('Confirmar');
+    });
+
+  });
+
+
+  // =====================================================
+  // TECLADO
+  // =====================================================
+
+  describe('teclado', () => {
+
+    test('el contenido va dentro de un KeyboardAvoidingView', () => {
+      montar({ children: <TextInput testID="campo" /> });
+
+      const kav = renderer.root.findByType(KeyboardAvoidingView);
+
+      expect(kav.props.behavior).toBe('padding');
+      expect(kav.findAllByType(TextInput)).toHaveLength(1);
+      expect(
+        kav.findAllByType(Text).some((t) => textoDe(t) === 'Confirmar')
+      ).toBe(true);
+    });
+
+    test('el cuerpo se desplaza y deja tocar con el teclado abierto', () => {
+      montar({ children: <TextInput testID="campo" /> });
+
+      const scroll = renderer.root.findByType(ScrollView);
+
+      expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+      expect(scroll.findAllByType(TextInput)).toHaveLength(1);
     });
 
   });

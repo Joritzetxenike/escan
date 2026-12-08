@@ -5,6 +5,7 @@ import { colors } from '../styles/styles';
 
 import InventoryService from '../services/InventoryService';
 import PlanosModal from './PlanosModal';
+import EvitarTeclado from './EvitarTeclado';
 import { admiteDecimales, formatearCantidad } from '../helpers/cantidadHelper';
 
 /* =======================================================
@@ -112,6 +113,8 @@ export default function ArticulosModal({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onCerrar}>
+      {/* El teclado (buscador) no tapa la lista: ver EvitarTeclado */}
+      <EvitarTeclado>
       <View style={styles.overlay}>
         <View style={styles.modal}>
           <View style={styles.cabecera}>
@@ -230,6 +233,7 @@ export default function ArticulosModal({
           </TouchableOpacity>
         </View>
       </View>
+      </EvitarTeclado>
 
       {/* ---------- DETALLE DEL ARTÍCULO ---------- */}
 
@@ -239,9 +243,13 @@ export default function ArticulosModal({
         transparent
         onRequestClose={cerrarDetalle}
       >
+        {/* La cantidad editable y Guardar/Cancelar quedan encima
+            del teclado; si no caben, la ficha se desplaza. */}
+        <EvitarTeclado>
         <View style={styles.overlayDetalle}>
           {seleccionado && (
             <View style={styles.detalle} testID="detalle-articulo">
+              <ScrollView keyboardShouldPersistTaps="handled">
               <Text style={styles.detalleTitulo}>Artículo</Text>
 
               <Text style={styles.etiqueta}>Código</Text>
@@ -305,9 +313,11 @@ export default function ArticulosModal({
                   {puedeEditar ? 'Cancelar' : 'Cerrar'}
                 </Text>
               </TouchableOpacity>
+              </ScrollView>
             </View>
           )}
         </View>
+        </EvitarTeclado>
       </Modal>
 
       {/* ---------- PLANOS DE LA SECCIÓN / ÁREA ---------- */}
@@ -477,6 +487,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 10,
     padding: 20,
+    maxHeight: '95%',
   },
   detalleTitulo: {
     fontSize: 20,
