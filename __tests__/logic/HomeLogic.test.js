@@ -29,6 +29,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   obtenerCantidadGuardada: jest.fn(),
   estaUbicacionFinalizada: jest.fn(),
   tieneArticulosContados: jest.fn(),
+  consultarArticulo: jest.fn(),
   estaOnline: jest.fn(),
   sincronizarPendientes: jest.fn(),
   sugerirArticulos: jest.fn(() => []),
@@ -377,6 +378,109 @@ describe('useHomeLogic', () => {
   // =====================================================
   // cargarUbicacion
   // =====================================================
+
+  describe('consultar artículo', () => {
+
+    const RESULTADO = {
+      ok: true, codigo: '0800715004', existe: true, tipo: 'MRP',
+      descripcion: 'TUBO', unidad: 'U', contable: true, motivo: null,
+    };
+
+    test('abre el escáner en modo consulta aunque no haya ubicación', async () => {
+      InventoryService.consultarArticulo.mockResolvedValue(RESULTADO);
+
+      expect(current.ubicacion).toBeNull();
+
+      act(() => {
+        current.abrirScannerConsulta();
+      });
+
+      expect(navigation.navigate).toHaveBeenCalledWith(
+        'Scanner',
+        expect.objectContaining({ tipo: 'consulta', onScan: expect.any(Function) })
+      );
+
+      const { onScan } = navigation.navigate.mock.calls[0][1];
+
+      await act(async () => {
+        await onScan({ codigo: '0800715004' });
+      });
+
+      expect(InventoryService.consultarArticulo).toHaveBeenCalledWith('0800715004');
+      expect(current.consulta).toEqual(RESULTADO);
+      expect(Alert.alert).not.toHaveBeenCalled();
+    });
+
+    test('no toca nada del conteo', async () => {
+      InventoryService.consultarArticulo.mockResolvedValue(RESULTADO);
+
+      await act(async () => {
+        await current.onManualConsulta('0800715004');
+      });
+
+      expect(InventoryService.guardarMovimiento).not.toHaveBeenCalled();
+      expect(current.articuloTemp).toBeNull();
+      expect(current.mostrarCantidad).toBe(false);
+      expect(current.ultimosArticulos).toEqual([]);
+    });
+
+    test('a mano: se cierra si se ha consultado; sin copia se queda abierto', async () => {
+      act(() => {
+        current.abrirModalManualConsulta();
+      });
+      expect(current.mostrarManualConsulta).toBe(true);
+
+      InventoryService.consultarArticulo.mockResolvedValueOnce({
+        ok: false, titulo: 'Sin copia de maestros', mensaje: 'Conéctate…',
+      });
+
+      let resultado;
+      await act(async () => {
+        resultado = await current.onManualConsulta('X');
+      });
+
+      expect(resultado).toBe(false);
+      expect(current.mostrarManualConsulta).toBe(true);
+      expect(Alert.alert).toHaveBeenCalledWith('Sin copia de maestros', 'Conéctate…');
+
+      InventoryService.consultarArticulo.mockResolvedValueOnce(RESULTADO);
+
+      await act(async () => {
+        resultado = await current.onManualConsulta('0800715004');
+      });
+
+      expect(resultado).toBe(true);
+      expect(current.mostrarManualConsulta).toBe(false);
+      expect(current.consulta).toEqual(RESULTADO);
+    });
+
+    test('consultar otro cierra la ficha y vuelve al escáner; cerrar la quita', async () => {
+      InventoryService.consultarArticulo.mockResolvedValue(RESULTADO);
+
+      await act(async () => {
+        await current.onManualConsulta('0800715004');
+      });
+
+      act(() => {
+        current.consultarOtro();
+      });
+
+      expect(current.consulta).toBeNull();
+      expect(navigation.navigate).toHaveBeenCalledWith(
+        'Scanner',
+        expect.objectContaining({ tipo: 'consulta' })
+      );
+
+      await act(async () => {
+        await current.onManualConsulta('0800715004');
+      });
+      act(() => {
+        current.cerrarConsulta();
+      });
+      expect(current.consulta).toBeNull();
+    });
+
+  });
 
   describe('planos', () => {
 

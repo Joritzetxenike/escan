@@ -520,6 +520,60 @@ const InventoryService = {
     return resultado;
   },
 
+  /**
+   * Consulta de un artículo SIN contarlo (botón «Consultar
+   * artículo» de Inicio): código, descripción, unidad, tipo y si
+   * se puede contar. Sale de la copia local del maestro, así que
+   * funciona sin conexión, y no escribe nada.
+   *
+   *   contable    = existe en el maestro y no es genérico
+   *                 (lo mismo que deja contar `ArticuloValidator`)
+   *   tipo        = GEN | SIC | MRP (en el maestro solo hay esos
+   *                 tres), o null si no existe
+   */
+  async consultarArticulo(codigo) {
+
+    const listo = await maestrosService.asegurarListo();
+
+    if (!listo) {
+      return ArticuloValidator.sinCopia();
+    }
+
+    const existe = maestrosService.existeArticulo(codigo) === true;
+
+    const tipo = !existe
+      ? null
+      : maestrosService.esGenerico(codigo)
+        ? 'GEN'
+        : maestrosService.esSIC(codigo)
+          ? 'SIC'
+          : 'MRP';
+
+    const detalle = existe
+      ? maestrosService.obtenerDetalleArticulo(codigo)
+      : { descripcion: '', unidad: '' };
+
+    const motivo = !existe
+      ? 'No está en el maestro'
+      : tipo === 'GEN'
+        ? 'Artículo genérico: no se cuenta'
+        : tipo === 'SIC'
+          ? 'SIC: comprueba que es el artículo correcto'
+          : null;
+
+    return {
+      ok: true,
+      codigo,
+      existe,
+      tipo,
+      descripcion: detalle.descripcion,
+      unidad: detalle.unidad,
+      contable: existe && tipo !== 'GEN',
+      motivo,
+    };
+
+  },
+
   crearMovimiento(ubicacion, articulo, cantidad) {
     return {
       ubicacion,

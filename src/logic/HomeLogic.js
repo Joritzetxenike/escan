@@ -82,6 +82,13 @@ export function useHomeLogic(navigation) {
   /* Planos de la sección (y área) de la ubicación actual */
   const [mostrarPlanos, setMostrarPlanos] = useState(false);
 
+  /* Consulta de un artículo sin contarlo: resultado de
+     `InventoryService.consultarArticulo`, o null */
+  const [consulta, setConsulta] = useState(null);
+
+  const [mostrarManualConsulta, setMostrarManualConsulta] =
+    useState(false);
+
 // const [importResult, setImportResult] = useState(null); // COMENTADO - emergencia
 
   const conectividad = useConectividad();
@@ -345,6 +352,81 @@ export function useHomeLogic(navigation) {
   };
 
   const cerrarPlanos = () => setMostrarPlanos(false);
+
+  /* =====================================================
+   * CONSULTAR UN ARTÍCULO (sin contarlo)
+   * =====================================================
+   *
+   * Muestra código, descripción, unidad, tipo y si se puede
+   * contar. No exige ubicación, no pasa por el bloqueo de
+   * ubicación activa y no toca nada del conteo en curso
+   * (artículo, cantidades, CSV, cola). Funciona sin conexión:
+   * sale de la copia local del maestro.
+   * ===================================================== */
+
+  /** `true` si se ha podido consultar (aunque no sea contable). */
+  const consultarArticulo = async (codigo) => {
+
+    try {
+
+      const resultado =
+        await InventoryService.consultarArticulo(
+          String(codigo ?? '').trim()
+        );
+
+      if (!resultado?.ok) {
+        Alert.alert(
+          resultado?.titulo ?? 'Error',
+          resultado?.mensaje ?? 'No se pudo consultar el artículo'
+        );
+        return false;
+      }
+
+      setConsulta(resultado);
+      return true;
+
+    } catch (e) {
+
+      console.error('Error consultando artículo:', e);
+      Alert.alert('Error', 'No se pudo consultar el artículo');
+      return false;
+
+    }
+
+  };
+
+  const abrirScannerConsulta = () => {
+
+    navigation.navigate('Scanner', {
+
+      tipo: 'consulta',
+
+      onScan: ({ codigo }) => {
+        consultarArticulo(codigo);
+      },
+
+    });
+
+  };
+
+  const abrirModalManualConsulta = () => {
+    setMostrarManualConsulta(true);
+  };
+
+  /* El modal manual se cierra si se ha podido consultar; si no
+     (sin copia del maestro) se queda abierto con lo tecleado. */
+  const onManualConsulta = async (codigo) => {
+    const consultado = await consultarArticulo(codigo);
+    if (consultado) setMostrarManualConsulta(false);
+    return consultado;
+  };
+
+  const cerrarConsulta = () => setConsulta(null);
+
+  const consultarOtro = () => {
+    setConsulta(null);
+    abrirScannerConsulta();
+  };
 
   /* =====================================================
    * IMPORTACIÓN DE EMERGENCIA DESDE LA NUBE
@@ -1170,6 +1252,25 @@ InventoryService.crearMovimiento(
     abrirModalManualUbicacion,
 
     setMostrarManualUbicacion,
+
+
+    /* ---------- CONSULTAR ARTÍCULO ---------- */
+
+    consulta,
+
+    mostrarManualConsulta,
+
+    setMostrarManualConsulta,
+
+    abrirScannerConsulta,
+
+    abrirModalManualConsulta,
+
+    onManualConsulta,
+
+    cerrarConsulta,
+
+    consultarOtro,
 
 
     /* ---------- PLANOS ---------- */

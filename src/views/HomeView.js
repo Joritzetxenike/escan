@@ -5,6 +5,7 @@ import ArticuloExistenteModal from '../components/ArticuloExistenteModal';
 import ManualCodeModal from '../components/ManualCodeModal';
 import EstadoBanner from '../components/EstadoBanner';
 import PlanosModal from '../components/PlanosModal';
+import ConsultaArticuloModal from '../components/ConsultaArticuloModal';
 // import ImportEmergenciaModal from '../components/ImportEmergenciaModal'; // COMENTADO - emergencia
 
 import { MaterialIcons } from '@expo/vector-icons';
@@ -206,6 +207,70 @@ export default function HomeView({
 
 
         {/* =================================================
+            CONSULTAR ARTÍCULO (sin contarlo)
+            Con borde y no relleno, para no confundirlo con
+            los botones de contar. No exige ubicación.
+        ================================================= */}
+
+        <View
+          style={{
+            flexDirection: 'row',
+            marginTop: 12,
+          }}
+        >
+
+          <TouchableOpacity
+            style={[
+              styles.customButton,
+              styles.botonEscanear,
+              {
+                flexDirection: 'row',
+                justifyContent: 'center',
+                gap: 6,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 2,
+                borderColor: colors.primary,
+              },
+            ]}
+            accessibilityRole="button"
+            testID="btn-consultar-articulo"
+            onPress={actions.abrirScannerConsulta}
+          >
+
+            <MaterialIcons name="search" size={22} color={colors.primary} />
+
+            <Text style={[styles.buttonText, { color: colors.primary }]}>
+              Consultar artículo
+            </Text>
+
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[
+              styles.customButton,
+              styles.botonMas,
+              {
+                backgroundColor: '#FFFFFF',
+                borderWidth: 2,
+                borderColor: colors.primary,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Consultar un artículo tecleando el código"
+            testID="btn-manual-consulta"
+            onPress={actions.abrirModalManualConsulta}
+          >
+
+            <Text style={[styles.buttonText, { color: colors.primary }]}>
+              +
+            </Text>
+
+          </TouchableOpacity>
+
+        </View>
+
+
+        {/* =================================================
             ÚLTIMOS ARTÍCULOS
         ================================================= */}
 
@@ -386,6 +451,34 @@ export default function HomeView({
         onConfirm={actions.confirmarCantidad}
 
         onCancel={actions.descartarArticulo}
+      />
+
+      {/* =====================================================
+          CONSULTAR ARTÍCULO: ficha y entrada manual
+      ===================================================== */}
+
+      <ConsultaArticuloModal
+        consulta={state.consulta}
+
+        onConsultarOtro={actions.consultarOtro}
+
+        onCerrar={actions.cerrarConsulta}
+      />
+
+      <ManualCodeModal
+        visible={state.mostrarManualConsulta === true}
+
+        titulo="Código del artículo a consultar"
+
+        sugerencias={actions.sugerirArticulos}
+
+        obtenerDetalle={actions.obtenerDetalleArticulo}
+
+        onConfirm={actions.onManualConsulta}
+
+        onCancel={() =>
+          actions.setMostrarManualConsulta(false)
+        }
       />
 
       {/* =====================================================

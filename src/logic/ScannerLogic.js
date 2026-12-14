@@ -135,10 +135,14 @@ export function useScannerLogic(navigation, route) {
 
   const tipo = route.params?.tipo;
 
+  /* `consulta` (botón «Consultar artículo») se lee igual que un
+     artículo; solo cambia el texto de ayuda. */
   const hintText =
     tipo === 'ubicacion'
       ? 'Escanea una ubicación'
-      : 'Escanea un artículo';
+      : tipo === 'consulta'
+        ? 'Escanea el artículo que quieres consultar'
+        : 'Escanea un artículo';
 
 
   /* =====================================================

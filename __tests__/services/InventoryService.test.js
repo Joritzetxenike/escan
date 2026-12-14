@@ -422,6 +422,73 @@ describe('InventoryService', () => {
   // obtenerCantidadGuardada
   // =====================================================
 
+  describe('consultarArticulo', () => {
+
+    test('un MRP es contable', async () => {
+      maestrosService.obtenerDetalleArticulo.mockReturnValue({ descripcion: 'TUBO', unidad: 'U' });
+
+      expect(await InventoryService.consultarArticulo('0800715004')).toEqual({
+        ok: true,
+        codigo: '0800715004',
+        existe: true,
+        tipo: 'MRP',
+        descripcion: 'TUBO',
+        unidad: 'U',
+        contable: true,
+        motivo: null,
+      });
+    });
+
+    test('un SIC es contable, con aviso', async () => {
+      maestrosService.esSIC.mockReturnValue(true);
+
+      const r = await InventoryService.consultarArticulo('SIC1');
+
+      expect(r.tipo).toBe('SIC');
+      expect(r.contable).toBe(true);
+      expect(r.motivo).toBe('SIC: comprueba que es el artículo correcto');
+    });
+
+    test('un genérico no es contable', async () => {
+      maestrosService.esGenerico.mockReturnValue(true);
+
+      const r = await InventoryService.consultarArticulo('GEN1');
+
+      expect(r.tipo).toBe('GEN');
+      expect(r.contable).toBe(false);
+      expect(r.motivo).toBe('Artículo genérico: no se cuenta');
+    });
+
+    test('un código que no está en el maestro no es contable', async () => {
+      maestrosService.existeArticulo.mockReturnValue(false);
+
+      const r = await InventoryService.consultarArticulo('NOEXISTE');
+
+      expect(r).toEqual(expect.objectContaining({
+        ok: true, existe: false, tipo: null, contable: false,
+        motivo: 'No está en el maestro', descripcion: '', unidad: '',
+      }));
+    });
+
+    test('sin copia del maestro avisa', async () => {
+      maestrosService.asegurarListo.mockResolvedValue(false);
+
+      const r = await InventoryService.consultarArticulo('X');
+
+      expect(r.ok).toBe(false);
+      expect(r.titulo).toBe('Sin copia de maestros');
+    });
+
+    test('no escribe nada', async () => {
+      await InventoryService.consultarArticulo('0800715004');
+
+      expect(FileSystem.writeAsStringAsync).not.toHaveBeenCalled();
+      expect(pendientesService.encolar).not.toHaveBeenCalled();
+      expect(DataProvider.guardarMovimiento).not.toHaveBeenCalled();
+    });
+
+  });
+
   describe('tieneArticulosContados', () => {
 
     test('true si el CSV de la ubicación tiene filas', async () => {

@@ -525,6 +525,25 @@ fijan `modoGuardar` y `cancelarExistente()` descarta el artículo; la cantidad
 final la calcula `confirmarCantidad()` antes de guardar. El porcentaje/estado de
 la ubicación no cambia por esto: sigue siendo `upsert` de una fila por artículo.
 
+### Consultar un artículo (sin contarlo)
+
+Botón **Consultar artículo** en Inicio, debajo de los de contar (con su **+**
+para teclear el código, con sugerencias). Escanea o teclea un artículo y enseña
+su ficha: código, descripción, unidad, tipo y si se puede contar:
+
+| Franja | Cuándo |
+| --- | --- |
+| Verde «Contable» | MRP |
+| Ámbar «Contable · SIC: comprueba…» | SIC |
+| Roja «No contable · Artículo genérico» | GEN |
+| Roja «No contable · No está en el maestro» | código que no está en la copia (p. ej. los `Manual`, que no se suben) |
+
+No exige ubicación, no pasa por el bloqueo de ubicación activa y no guarda
+nada. Sale de la copia local del maestro, así que funciona sin conexión.
+Código: `InventoryService.consultarArticulo`, `HomeLogic` (acciones de
+consulta), `src/components/ConsultaArticuloModal.js`; el escáner se abre con
+`tipo: 'consulta'`.
+
 ### Sin conexión, qué se puede y qué no
 
 | Acción                              | Sin conexión                                   |

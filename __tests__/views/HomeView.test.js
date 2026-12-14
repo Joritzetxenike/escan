@@ -76,6 +76,14 @@ describe('HomeView · últimos artículos', () => {
     expect(fila.findAllByType(Text)).toHaveLength(2);
   });
 
+  test('tiene el botón de consultar artículo y su +', async () => {
+    await montar([]);
+
+    expect(renderer.root.findAllByProps({ testID: 'btn-consultar-articulo' }).length).toBeGreaterThan(0);
+    expect(renderer.root.findAllByProps({ testID: 'btn-manual-consulta' }).length).toBeGreaterThan(0);
+    expect(textos()).toContain('Consultar artículo');
+  });
+
   test('sin unidad solo muestra la cantidad', async () => {
     await montar([{ articulo: 'ABC', cantidad: 5, unidad: '' }]);
 
