@@ -52,7 +52,7 @@ jobs:
 
       - name: Verificar bundle del APK
         env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
         run: |
           chmod +x scripts/verificar-bundle-apk.sh
           ./scripts/verificar-bundle-apk.sh "InventoryScanner-develop.apk"

@@ -36,9 +36,15 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add app.json
-          git commit -m "chore: bump version to $VERSION [skip ci]"
-          git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
-          git push origin HEAD:master
+          # Si app.json ya tiene esta versión (se relanza un tag tras
+          # arreglar el workflow), no hay nada que subir.
+          if git diff --cached --quiet; then
+            echo "app.json ya está en $VERSION"
+          else
+            git commit -m "chore: bump version to $VERSION [skip ci]"
+            git remote set-url origin https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
+            git push origin HEAD:master
+          fi
 
       - name: Instalar dependencias
         run: npm ci
@@ -79,7 +85,7 @@ jobs:
       # aquí y no cuando alguien instala el APK.
       - name: Verificar bundle del APK
         env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL || secrets.EXPO_PUBLIC_SUPABASE_URL }}
         run: |
           chmod +x scripts/verificar-bundle-apk.sh
           ./scripts/verificar-bundle-apk.sh "InventoryScanner-${{ github.ref_name }}.apk"
