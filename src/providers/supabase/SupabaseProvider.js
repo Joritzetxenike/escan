@@ -22,6 +22,13 @@ import supabase from './supabaseClient';
  *    orden cronológico real de los movimientos.
  */
 
+// ---------- Maestro publicado como fichero (Storage) ----------
+// Ver scripts/publicarMaestro.js y la migración 20261214000000_bucket_maestro.sql
+
+const BUCKET_MAESTRO = 'maestro';
+
+const PUNTERO_MAESTRO = 'ultimo.json';
+
 // ---------- Helpers de formato de ubicación ----------
 
 function buildUbicacionId(seccion, area, subzona) {
@@ -209,36 +216,90 @@ const SupabaseProvider = {
    * ======================================================= */
 
   /**
-   * Descarga TODO el maestro de artículos de una sola vez.
+   * Versión publicada del maestro: el puntero `ultimo.json` del
+   * bucket público `maestro` → `{ fichero, generado_at, total }`, o
+   * `null` si aún no se ha publicado ninguno. Es un fichero de
+   * unos bytes: sirve para saber si hace falta descargar.
    *
-   * Son ~279.000 filas, así que pedirlas por REST serían ~280
-   * peticiones (PostgREST devuelve 1.000 por petición). La RPC
-   * `descargar_maestro_articulos()` lo resuelve en una.
+   * Lo genera `scripts/publicarMaestro.js` al importar el maestro.
+   */
+  async obtenerVersionMaestro() {
+
+    const { data } = supabase.storage
+      .from(BUCKET_MAESTRO)
+      .getPublicUrl(PUNTERO_MAESTRO);
+
+    /* `?v=` evita que una caché intermedia devuelva un puntero
+       viejo: es pequeño, no importa saltarse la CDN. */
+    const respuesta = await fetch(`${data.publicUrl}?v=${Date.now()}`);
+
+    if (respuesta.status === 404 || respuesta.status === 400) {
+      return null;
+    }
+
+    if (!respuesta.ok) {
+      throw new Error(`No se pudo leer la versión del maestro (HTTP ${respuesta.status})`);
+    }
+
+    const puntero = await respuesta.json();
+
+    return puntero?.fichero ? puntero : null;
+  },
+
+  /**
+   * Descarga TODO el maestro de artículos (~279.000).
    *
-   * Devuelve `{ codigos, sic, genericos, descripciones,
-   * unidad_defecto, unidades }`. Las descripciones (~10 MB de
-   * los ~14 MB) se traen para verlas sin conexión en todas las
-   * pantallas; las unidades van como "por defecto + excepciones".
+   * Desde un FICHERO publicado en Storage (bucket `maestro`), no
+   * desde la base de datos: antes la RPC
+   * `descargar_maestro_articulos()` montaba los ~15 MB dentro de
+   * Postgres en cada descarga (4-5 s y mucha memoria del
+   * servidor). Ahora el JSON se genera una vez al importar y los
+   * móviles se lo bajan como un fichero estático (CDN).
    *
-   * Ver `supabase/migrations/20261118000100_descargar_maestro_articulos_descripciones.sql`.
+   * Si todavía no hay fichero publicado, se usa la RPC como
+   * respaldo, para que nada se rompa durante el cambio.
+   *
+   * Devuelve `{ codigos, sic, genericos, descripciones, unidades,
+   * unidadDefecto, generadoAt }`.
    */
   async obtenerMaestroArticulos() {
 
-    const { data, error } = await supabase.rpc(
-      'descargar_maestro_articulos'
-    );
+    const puntero = await SupabaseProvider.obtenerVersionMaestro();
 
-    if (error) throw error;
+    let data;
+
+    if (puntero) {
+
+      const { data: url } = supabase.storage
+        .from(BUCKET_MAESTRO)
+        .getPublicUrl(puntero.fichero);
+
+      const respuesta = await fetch(url.publicUrl);
+
+      if (!respuesta.ok) {
+        throw new Error(`No se pudo descargar el maestro (HTTP ${respuesta.status})`);
+      }
+
+      data = await respuesta.json();
+
+    } else {
+
+      const resultado = await supabase.rpc('descargar_maestro_articulos');
+
+      if (resultado.error) throw resultado.error;
+
+      data = resultado.data;
+    }
 
     return {
       codigos: data?.codigos ?? [],
       sic: data?.sic ?? [],
       genericos: data?.genericos ?? [],
       descripciones: data?.descripciones ?? {},
-      /* Solo las excepciones; el resto usa `unidadDefecto`.
-         Ver 20261118000000_descargar_maestro_articulos_unidades.sql */
+      /* Solo las excepciones; el resto usa `unidadDefecto`. */
       unidades: data?.unidades ?? {},
       unidadDefecto: data?.unidad_defecto ?? null,
+      generadoAt: data?.generado_at ?? puntero?.generado_at ?? null,
     };
   },
 

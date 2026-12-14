@@ -210,11 +210,18 @@ const normalizarUnidad = (valor) =>
     ? valor.trim()
     : null;
 
-const construirCache = (articulos, ubicaciones) => {
+/* `revisadoAt`: la última vez que se comprobó que la copia era
+   la última publicada sin necesidad de volver a bajarla (meta
+   `articulos_revisado_at`). La antigüedad que ve el operario es
+   la más reciente de las dos fechas. */
+const construirCache = (articulos, ubicaciones, revisadoAt = null) => {
 
   if (!Array.isArray(articulos?.codigos)) {
     return null;
   }
+
+  const descargadoAt = Date.parse(articulos.actualizado_at) || null;
+  const revisado = Date.parse(revisadoAt) || null;
 
   return {
     codigos: new Set(articulos.codigos),
@@ -227,20 +234,29 @@ const construirCache = (articulos, ubicaciones) => {
       ? new Set(ubicaciones.ubicaciones)
       : null,
     actualizadoAt:
-      Date.parse(articulos.actualizado_at) || null,
+      Math.max(descargadoAt ?? 0, revisado ?? 0) || null,
+    /* Versión publicada (`scripts/publicarMaestro.js`) de la
+       que salió esta copia; null en copias antiguas o bajadas
+       con la RPC. */
+    generadoAt: articulos.generado_at ?? null,
   };
 
 };
 
 const cargarDesdeDisco = async () => {
 
-  const [articulos, ubicaciones] =
+  const [articulos, ubicaciones, meta] =
     await Promise.all([
       leerJson(ARCHIVO_ARTICULOS, null),
       leerJson(ARCHIVO_UBICACIONES, null),
+      leerJson(ARCHIVO_META, {}),
     ]);
 
-  return construirCache(articulos, ubicaciones);
+  return construirCache(
+    articulos,
+    ubicaciones,
+    meta?.articulos_revisado_at ?? null
+  );
 
 };
 
@@ -407,7 +423,55 @@ const descargar = async () => {
     const { ubicaciones, actualizado: ubicacionesActualizado } =
       await obtenerUbicacionesEnMemoria();
 
-    /* ---------- 2. ARTÍCULOS EN MEMORIA ---------- */
+    /* ---------- 2. ¿YA TENGO LA ÚLTIMA VERSIÓN? ----------
+       El maestro publicado lleva su fecha de generación. Si la
+       copia del móvil es esa misma, no se bajan los ~15 MB:
+       solo se renuevan las ubicaciones (199 filas) y se marca
+       la copia como revisada ahora (la franja vuelve a verde). */
+
+    if (
+      cache?.generadoAt &&
+      typeof DataProvider.obtenerVersionMaestro === 'function'
+    ) {
+
+      const version = await DataProvider.obtenerVersionMaestro();
+
+      if (version?.generado_at && version.generado_at === cache.generadoAt) {
+
+        const revisado = new Date().toISOString();
+
+        await escribirJson(ARCHIVO_UBICACIONES, {
+          version: VERSION,
+          actualizado_at: ubicacionesActualizado,
+          ubicaciones,
+        });
+
+        await guardarMeta({
+          ubicaciones_at: ubicacionesActualizado,
+          articulos_revisado_at: revisado,
+          rechazada_hasta: null,
+        });
+
+        cache.ubicaciones = new Set(ubicaciones);
+        cache.actualizadoAt = Date.parse(revisado);
+
+        conectividadService.marcarConexion();
+
+        setEstado({
+          descargando: false,
+          descargandoQue: null,
+          hayCopia: true,
+          pideActualizar: false,
+          actualizadoAt: cache.actualizadoAt,
+          rechazadaHasta: null,
+          error: null,
+        });
+
+        return true;
+      }
+    }
+
+    /* ---------- 3. ARTÍCULOS EN MEMORIA ---------- */
 
     setEstado({ descargandoQue: 'articulos' });
 
@@ -447,7 +511,7 @@ const descargar = async () => {
 
     const actualizado = new Date().toISOString();
 
-    /* ---------- 3. ESCRITURA ATÓMICA EN DISCO ---------- */
+    /* ---------- 4. ESCRITURA ATÓMICA EN DISCO ---------- */
 
     await escribirJson(ARCHIVO_UBICACIONES, {
       version: VERSION,
@@ -465,15 +529,17 @@ const descargar = async () => {
       descripciones,
       unidades,
       unidad_defecto: unidadDefecto,
+      generado_at: maestro?.generadoAt ?? null,
     });
 
     await guardarMeta({
       ubicaciones_at: ubicacionesActualizado,
       articulos_at: actualizado,
+      articulos_revisado_at: actualizado,
       rechazada_hasta: null,
     });
 
-    /* ---------- 4. COPIA EN MEMORIA ---------- */
+    /* ---------- 5. COPIA EN MEMORIA ---------- */
 
     cache = {
       codigos: new Set(codigos),
@@ -484,6 +550,7 @@ const descargar = async () => {
       unidadDefecto,
       ubicaciones: new Set(ubicaciones),
       actualizadoAt: Date.parse(actualizado),
+      generadoAt: maestro?.generadoAt ?? null,
     };
 
     conectividadService.marcarConexion();

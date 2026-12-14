@@ -412,10 +412,24 @@ copias antiguas siguen siendo válidas y muestran `—` hasta refrescarlas (⟳)
 La RPC amplía su `statement_timeout` a 30 s: con ~279.000 artículos el límite
 de ~3 s de `anon` no basta.
 
-El maestro de artículos se baja con una única llamada a la RPC
-`descargar_maestro_articulos()` (PostgREST limita a 1.000 filas por respuesta, así
-que hacerlo con REST exigía unas 212 peticiones). Las ubicaciones se leen con la
-consulta anidada de siempre: son 199 filas.
+El maestro de artículos **se descarga como un fichero de Supabase Storage**, no de
+la base de datos. Antes cada móvil llamaba a la RPC `descargar_maestro_articulos()`,
+que montaba dentro de Postgres un JSON de ~15 MB en cada descarga (4-5 s y mucha
+memoria del servidor). Ahora:
+
+- `npm run publicar:maestro` (y `import:articulos`, que lo llama solo al terminar)
+  lee `maestroArticulo` por páginas desde el PC, genera el JSON y lo sube al bucket
+  público `maestro`: `articulos-<fecha>.json` + el puntero `ultimo.json`
+  (`{ fichero, generado_at, total }`). Deja las 2 últimas versiones.
+- La app lee el puntero y baja el fichero (CDN). Si su copia ya es esa versión
+  (`generado_at`), **no descarga nada**: solo renueva las ubicaciones y marca la
+  copia como revisada (`articulos_revisado_at` en `maestros-meta.json`).
+- Si aún no hay fichero publicado, la app usa la RPC como respaldo.
+- Migración: `20261214000000_bucket_maestro.sql`. Cuando todos los móviles tengan
+  esta versión, la RPC se puede borrar (una instalación nueva del APK 1.0.5 la usa
+  en su primer arranque, antes de recibir la OTA).
+
+Las ubicaciones se leen con la consulta anidada de siempre: son 199 filas.
 
 ```
 supabase/migrations/20261004000000_maestro_snapshot.sql

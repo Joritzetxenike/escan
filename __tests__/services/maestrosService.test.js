@@ -31,6 +31,7 @@ jest.mock('expo-file-system/legacy', () => ({
 jest.mock('../../src/providers/DataProvider', () => ({
   obtenerEstadoUbicaciones: jest.fn(),
   obtenerMaestroArticulos: jest.fn(),
+  obtenerVersionMaestro: jest.fn(),
 }));
 
 jest.mock('../../src/services/conectividadService', () => ({
@@ -920,6 +921,64 @@ describe('maestrosService', () => {
 
       expect(maestrosService.obtenerDetalleArticulo('123456').unidad).toBe('UD');
       expect(maestrosService.obtenerDetalleArticulo('789012').unidad).toBe('');
+    });
+
+  });
+
+
+  // =====================================================
+  // VERSIÓN PUBLICADA: NO DESCARGAR SI YA ES LA ÚLTIMA
+  // =====================================================
+
+  describe('versión publicada', () => {
+
+    const GENERADO = '2026-12-14T10:00:00.000Z';
+
+    beforeEach(() => {
+      DataProvider.obtenerMaestroArticulos.mockResolvedValue({ ...MAESTRO, generadoAt: GENERADO });
+    });
+
+    test('la primera descarga guarda la versión', async () => {
+      await maestrosService.descargar();
+
+      expect(JSON.parse(mockArchivos[ARTICULOS]).generado_at).toBe(GENERADO);
+    });
+
+    test('si ya tengo la última versión no vuelvo a bajar el maestro', async () => {
+      await maestrosService.descargar();
+      expect(DataProvider.obtenerMaestroArticulos).toHaveBeenCalledTimes(1);
+
+      DataProvider.obtenerVersionMaestro.mockResolvedValue({ fichero: 'x.json', generado_at: GENERADO });
+
+      const ok = await maestrosService.descargar();
+
+      expect(ok).toBe(true);
+      expect(DataProvider.obtenerMaestroArticulos).toHaveBeenCalledTimes(1);
+      expect(maestrosService.existeArticulo('123456')).toBe(true);
+      expect(maestrosService.obtenerEstado().pideActualizar).toBe(false);
+      expect(JSON.parse(mockArchivos[META]).articulos_revisado_at).toEqual(expect.any(String));
+    });
+
+    test('si hay una versión nueva, la baja', async () => {
+      await maestrosService.descargar();
+
+      DataProvider.obtenerVersionMaestro.mockResolvedValue({ fichero: 'y.json', generado_at: '2026-12-15T09:00:00.000Z' });
+      DataProvider.obtenerMaestroArticulos.mockResolvedValue({ ...MAESTRO, generadoAt: '2026-12-15T09:00:00.000Z' });
+
+      await maestrosService.descargar();
+
+      expect(DataProvider.obtenerMaestroArticulos).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(mockArchivos[ARTICULOS]).generado_at).toBe('2026-12-15T09:00:00.000Z');
+    });
+
+    test('la revisión cuenta como copia al día al volver a arrancar', async () => {
+      escribirArticulos(haceHoras(48));
+      escribirUbicaciones();
+      mockArchivos[META] = JSON.stringify({ articulos_revisado_at: new Date().toISOString() });
+
+      await maestrosService.asegurarListo();
+
+      expect(maestrosService.estaViejo()).toBe(false);
     });
 
   });

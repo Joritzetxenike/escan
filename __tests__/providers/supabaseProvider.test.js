@@ -4,7 +4,19 @@ import supabase from '../../src/providers/supabase/supabaseClient';
 jest.mock('../../src/providers/supabase/supabaseClient', () => ({
   from: jest.fn(),
   rpc: jest.fn(),
+  storage: {
+    from: jest.fn(() => ({
+      getPublicUrl: (ruta) => ({ data: { publicUrl: `https://cdn/maestro/${ruta}` } }),
+    })),
+  },
 }));
+
+/* Respuesta de fetch simulada */
+const respuesta = (status, cuerpo) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  json: async () => cuerpo,
+});
 
 describe('SupabaseProvider', () => {
 
@@ -612,7 +624,8 @@ describe('SupabaseProvider', () => {
 
   describe('unidad', () => {
 
-    test('la descarga del maestro trae unidad_defecto y excepciones', async () => {
+    test('sin fichero publicado, el maestro sale de la RPC (respaldo)', async () => {
+      global.fetch = jest.fn().mockResolvedValue(respuesta(400, { error: 'not_found' }));
       supabase.rpc.mockResolvedValue({
         data: { codigos: ['A'], sic: [], genericos: [], unidad_defecto: 'U', unidades: { B: 'KG' } },
         error: null,
@@ -620,8 +633,10 @@ describe('SupabaseProvider', () => {
 
       const maestro = await SupabaseProvider.obtenerMaestroArticulos();
 
+      expect(supabase.rpc).toHaveBeenCalledWith('descargar_maestro_articulos');
       expect(maestro.unidadDefecto).toBe('U');
       expect(maestro.unidades).toEqual({ B: 'KG' });
+      expect(maestro.generadoAt).toBeNull();
     });
 
     test('los artículos de una ubicación traen la unidad del maestro', async () => {
@@ -638,6 +653,62 @@ describe('SupabaseProvider', () => {
 
       expect(fila.unidad).toBe('M2');
       expect(consulta.select.mock.calls[0][0]).toContain('unit');
+    });
+
+  });
+
+
+  // =====================================================
+  // MAESTRO PUBLICADO COMO FICHERO
+  // =====================================================
+
+  describe('maestro desde Storage', () => {
+
+    const PUNTERO = { fichero: 'articulos-20261214-100000.json', generado_at: '2026-12-14T10:00:00.000Z', total: 2 };
+
+    afterEach(() => {
+      delete global.fetch;
+    });
+
+    test('obtenerVersionMaestro lee el puntero sin caché', async () => {
+      global.fetch = jest.fn().mockResolvedValue(respuesta(200, PUNTERO));
+
+      expect(await SupabaseProvider.obtenerVersionMaestro()).toEqual(PUNTERO);
+      expect(global.fetch.mock.calls[0][0]).toMatch(/^https:\/\/cdn\/maestro\/ultimo\.json\?v=\d+$/);
+    });
+
+    test('sin puntero publicado → null', async () => {
+      global.fetch = jest.fn().mockResolvedValue(respuesta(404, {}));
+
+      expect(await SupabaseProvider.obtenerVersionMaestro()).toBeNull();
+    });
+
+    test('con puntero baja el fichero y no toca la base de datos', async () => {
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce(respuesta(200, PUNTERO))
+        .mockResolvedValueOnce(respuesta(200, {
+          generado_at: PUNTERO.generado_at,
+          codigos: ['A', 'B'], sic: ['B'], genericos: [],
+          descripciones: { A: 'TUBO' }, unidad_defecto: 'U', unidades: { B: 'K' },
+        }));
+
+      const maestro = await SupabaseProvider.obtenerMaestroArticulos();
+
+      expect(global.fetch.mock.calls[1][0]).toBe(`https://cdn/maestro/${PUNTERO.fichero}`);
+      expect(supabase.rpc).not.toHaveBeenCalled();
+      expect(maestro).toEqual({
+        codigos: ['A', 'B'], sic: ['B'], genericos: [],
+        descripciones: { A: 'TUBO' }, unidades: { B: 'K' },
+        unidadDefecto: 'U', generadoAt: PUNTERO.generado_at,
+      });
+    });
+
+    test('si falla la descarga del fichero, lanza', async () => {
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce(respuesta(200, PUNTERO))
+        .mockResolvedValueOnce(respuesta(500, {}));
+
+      await expect(SupabaseProvider.obtenerMaestroArticulos()).rejects.toThrow('HTTP 500');
     });
 
   });

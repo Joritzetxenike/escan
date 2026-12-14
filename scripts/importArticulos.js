@@ -5,6 +5,7 @@ const { crearCliente } = require('./lib/supabaseClient');
 const { upsertLotes } = require('./lib/upsertLotes');
 const { leerCSV, campo } = require('./lib/leerCSV');
 const { quitarTildes, crearReparador } = require('./lib/textoSinTildes');
+const { publicarMaestro } = require('./publicarMaestro');
 
 /* =======================================================
  * IMPORT DE ARTÍCULOS → maestroArticulo (item, dsca, tipo, unit)
@@ -333,6 +334,12 @@ async function main() {
   console.log(`\nmaestroArticulo: ${antes} → ${despues}`);
   console.log(`  importados (nuevos o actualizados): ${articulos.length}`);
   if (borrados) console.log(`  borrados (no estaban en el CSV): ${borrados}`);
+
+  /* El fichero que se bajan los móviles se regenera ya: si no,
+     seguirían recibiendo el maestro anterior. */
+  console.log('');
+  await publicarMaestro(client);
+
   console.log('\nImport completado. Recuerda actualizar la copia del maestro en los móviles (icono ⟳).');
 }
 
