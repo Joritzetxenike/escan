@@ -256,8 +256,9 @@ const SupabaseProvider = {
    * servidor). Ahora el JSON se genera una vez al importar y los
    * móviles se lo bajan como un fichero estático (CDN).
    *
-   * Si todavía no hay fichero publicado, se usa la RPC como
-   * respaldo, para que nada se rompa durante el cambio.
+   * La RPC antigua ya no existe
+   * (20261215000000_borrar_rpc_descargar_maestro.sql): si no hay
+   * fichero publicado, se avisa con un mensaje claro.
    *
    * Devuelve `{ codigos, sic, genericos, descripciones, unidades,
    * unidadDefecto, generadoAt }`.
@@ -266,30 +267,23 @@ const SupabaseProvider = {
 
     const puntero = await SupabaseProvider.obtenerVersionMaestro();
 
-    let data;
-
-    if (puntero) {
-
-      const { data: url } = supabase.storage
-        .from(BUCKET_MAESTRO)
-        .getPublicUrl(puntero.fichero);
-
-      const respuesta = await fetch(url.publicUrl);
-
-      if (!respuesta.ok) {
-        throw new Error(`No se pudo descargar el maestro (HTTP ${respuesta.status})`);
-      }
-
-      data = await respuesta.json();
-
-    } else {
-
-      const resultado = await supabase.rpc('descargar_maestro_articulos');
-
-      if (resultado.error) throw resultado.error;
-
-      data = resultado.data;
+    if (!puntero) {
+      throw new Error(
+        'No hay maestro publicado en el servidor. Avisa a la oficina (npm run publicar:maestro).'
+      );
     }
+
+    const { data: url } = supabase.storage
+      .from(BUCKET_MAESTRO)
+      .getPublicUrl(puntero.fichero);
+
+    const respuesta = await fetch(url.publicUrl);
+
+    if (!respuesta.ok) {
+      throw new Error(`No se pudo descargar el maestro (HTTP ${respuesta.status})`);
+    }
+
+    const data = await respuesta.json();
 
     return {
       codigos: data?.codigos ?? [],

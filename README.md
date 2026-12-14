@@ -424,10 +424,13 @@ memoria del servidor). Ahora:
 - La app lee el puntero y baja el fichero (CDN). Si su copia ya es esa versión
   (`generado_at`), **no descarga nada**: solo renueva las ubicaciones y marca la
   copia como revisada (`articulos_revisado_at` en `maestros-meta.json`).
-- Si aún no hay fichero publicado, la app usa la RPC como respaldo.
-- Migración: `20261214000000_bucket_maestro.sql`. Cuando todos los móviles tengan
-  esta versión, la RPC se puede borrar (una instalación nueva del APK 1.0.5 la usa
-  en su primer arranque, antes de recibir la OTA).
+- Si no hay fichero publicado, la app lo avisa («No hay maestro publicado…»): la
+  RPC antigua ya no existe.
+- Migraciones: `20261214000000_bucket_maestro.sql` (bucket) y
+  `20261215000000_borrar_rpc_descargar_maestro.sql` (borra la RPC). Una
+  instalación nueva del APK 1.0.5 llama a la RPC en su primer arranque (código
+  anterior a la OTA): ese arranque no baja el maestro; al volver a abrir la app
+  ya lo hace desde el fichero.
 
 Las ubicaciones se leen con la consulta anidada de siempre: son 199 filas.
 

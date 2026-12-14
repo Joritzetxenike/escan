@@ -624,19 +624,14 @@ describe('SupabaseProvider', () => {
 
   describe('unidad', () => {
 
-    test('sin fichero publicado, el maestro sale de la RPC (respaldo)', async () => {
+    test('sin fichero publicado avisa claro y no llama a la base de datos', async () => {
       global.fetch = jest.fn().mockResolvedValue(respuesta(400, { error: 'not_found' }));
-      supabase.rpc.mockResolvedValue({
-        data: { codigos: ['A'], sic: [], genericos: [], unidad_defecto: 'U', unidades: { B: 'KG' } },
-        error: null,
-      });
 
-      const maestro = await SupabaseProvider.obtenerMaestroArticulos();
+      await expect(SupabaseProvider.obtenerMaestroArticulos())
+        .rejects.toThrow('No hay maestro publicado en el servidor');
 
-      expect(supabase.rpc).toHaveBeenCalledWith('descargar_maestro_articulos');
-      expect(maestro.unidadDefecto).toBe('U');
-      expect(maestro.unidades).toEqual({ B: 'KG' });
-      expect(maestro.generadoAt).toBeNull();
+      expect(supabase.rpc).not.toHaveBeenCalled();
+      delete global.fetch;
     });
 
     test('los artículos de una ubicación traen la unidad del maestro', async () => {
