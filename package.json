@@ -15,6 +15,7 @@
     "import:operarios": "node scripts/importOperarios.js",
     "import:todos": "node scripts/importTodos.js",
     "import:planos": "node scripts/importPlanos.js",
+    "reiniciar:inventario": "node scripts/reiniciarInventario.js",
     "update:preview": "cross-env EXPO_PUBLIC_APP_ENV=production npx eas-cli update --channel preview --platform android",
     "build:preview": "cross-env EXPO_PUBLIC_APP_ENV=production npx eas-cli build --profile preview --platform android"
   },

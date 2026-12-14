@@ -43,6 +43,9 @@ yarn-error.*
 /maestroTratado.csv
 /matriculas.csv
 
+# copias de seguridad de reiniciarInventario.js (llevan matrículas)
+/backups/
+
 # typescript
 *.tsbuildinfo
 
