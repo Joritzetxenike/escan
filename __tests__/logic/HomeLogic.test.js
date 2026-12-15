@@ -1138,7 +1138,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
 
@@ -1167,7 +1166,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
       InventoryService.estaUbicacionFinalizada.mockResolvedValue(true);
@@ -1246,11 +1244,12 @@ describe('useHomeLogic', () => {
       expect(current.mostrarCantidad).toBe(false);
     });
 
-    test('avisa cuando el artículo es SIC', async () => {
+    test('rechaza un artículo SIC y no pide cantidad', async () => {
       InventoryService.validarArticulo.mockResolvedValue({
-        ok: true,
-        esSIC: true,
-        articulo: { item: '123456', tipo: 'SIC' },
+        ok: false,
+        titulo: 'Artículo SIC',
+        mensaje:
+          'El código 123456 es un artículo SIC y no se puede contar.',
       });
 
       await act(async () => {
@@ -1262,13 +1261,13 @@ describe('useHomeLogic', () => {
         expect.stringContaining('123456')
       );
 
-      expect(current.articuloTemp).toBe('123456');
+      expect(current.articuloTemp).toBeNull();
+      expect(current.mostrarCantidad).toBe(false);
     });
 
     test('acepta un artículo válido y pide la cantidad', async () => {
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
         descripcion: 'Tornillo hexagonal',
         unidad: 'UD',
@@ -1307,7 +1306,6 @@ describe('useHomeLogic', () => {
 
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
 
@@ -1371,7 +1369,6 @@ describe('useHomeLogic', () => {
 
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         descripcion: 'CABLE',
         unidad: 'M',
       });
@@ -1404,7 +1401,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
       InventoryService.crearMovimiento.mockImplementation(
@@ -1466,7 +1462,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         provisional: true,
         articulo: null,
       });
@@ -1534,7 +1529,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
 
@@ -1599,7 +1593,6 @@ describe('useHomeLogic', () => {
       InventoryService.cargarUbicacion.mockResolvedValue([]);
       InventoryService.validarArticulo.mockResolvedValue({
         ok: true,
-        esSIC: false,
         articulo: { item: '123456', tipo: 'Normal' },
       });
       InventoryService.crearMovimiento.mockImplementation(

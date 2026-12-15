@@ -526,7 +526,7 @@ const InventoryService = {
    * se puede contar. Sale de la copia local del maestro, así que
    * funciona sin conexión, y no escribe nada.
    *
-   *   contable    = existe en el maestro y no es genérico
+   *   contable    = existe en el maestro y no es genérico ni SIC
    *                 (lo mismo que deja contar `ArticuloValidator`)
    *   tipo        = GEN | SIC | MRP (en el maestro solo hay esos
    *                 tres), o null si no existe
@@ -558,7 +558,7 @@ const InventoryService = {
       : tipo === 'GEN'
         ? 'Artículo genérico: no se cuenta'
         : tipo === 'SIC'
-          ? 'SIC: comprueba que es el artículo correcto'
+          ? 'Artículo SIC: no se cuenta'
           : null;
 
     return {
@@ -568,7 +568,7 @@ const InventoryService = {
       tipo,
       descripcion: detalle.descripcion,
       unidad: detalle.unidad,
-      contable: existe && tipo !== 'GEN',
+      contable: existe && tipo !== 'GEN' && tipo !== 'SIC',
       motivo,
     };
 

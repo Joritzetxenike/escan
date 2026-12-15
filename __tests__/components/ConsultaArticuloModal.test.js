@@ -67,12 +67,12 @@ describe('ConsultaArticuloModal', () => {
     ]));
   });
 
-  test('un SIC: contable, con el aviso', () => {
-    montar({ consulta: consulta({ tipo: 'SIC', motivo: 'SIC: comprueba que es el artículo correcto' }) });
+  test('un SIC: no contable y el motivo', () => {
+    montar({ consulta: consulta({ tipo: 'SIC', contable: false, motivo: 'Artículo SIC: no se cuenta' }) });
 
-    expect(existeTestID('consulta-contable')).toBe(true);
+    expect(existeTestID('consulta-no-contable')).toBe(true);
     expect(textos()).toEqual(expect.arrayContaining([
-      'Contable', 'SIC', 'SIC: comprueba que es el artículo correcto',
+      'No contable', 'SIC', 'Artículo SIC: no se cuenta',
     ]));
   });
 

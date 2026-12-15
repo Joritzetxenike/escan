@@ -439,14 +439,14 @@ describe('InventoryService', () => {
       });
     });
 
-    test('un SIC es contable, con aviso', async () => {
+    test('un SIC no es contable', async () => {
       maestrosService.esSIC.mockReturnValue(true);
 
       const r = await InventoryService.consultarArticulo('SIC1');
 
       expect(r.tipo).toBe('SIC');
-      expect(r.contable).toBe(true);
-      expect(r.motivo).toBe('SIC: comprueba que es el artículo correcto');
+      expect(r.contable).toBe(false);
+      expect(r.motivo).toBe('Artículo SIC: no se cuenta');
     });
 
     test('un genérico no es contable', async () => {
@@ -660,11 +660,10 @@ describe('InventoryService', () => {
         );
 
       expect(resultado.ok).toBe(true);
-      expect(resultado.esSIC).toBe(false);
       expect(resultado.provisional).toBe(false);
     });
 
-    test('debe marcar esSIC si el artículo es SIC', async () => {
+    test('debe rechazar un artículo SIC', async () => {
       maestrosService.esSIC.mockReturnValue(true);
 
       const resultado =
@@ -673,8 +672,8 @@ describe('InventoryService', () => {
           'A1'
         );
 
-      expect(resultado.ok).toBe(true);
-      expect(resultado.esSIC).toBe(true);
+      expect(resultado.ok).toBe(false);
+      expect(resultado.titulo).toBe('Artículo SIC');
     });
 
     test('NUNCA consulta Supabase para validar', async () => {

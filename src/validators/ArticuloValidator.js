@@ -82,6 +82,20 @@ class ArticuloValidator {
 
   }
 
+  /**
+   * Un SIC tampoco se cuenta: mismo trato que un genérico.
+   */
+  esSIC(codigoArticulo) {
+
+    return {
+      ok: false,
+      titulo: 'Artículo SIC',
+      mensaje:
+        `El código ${codigoArticulo} es un artículo SIC y no se puede contar.`,
+    };
+
+  }
+
   async validar(codigoArticulo, ubicacion) {
 
     const sinUbicacion =
@@ -99,10 +113,14 @@ class ArticuloValidator {
       return this.noEncontrado(codigoArticulo);
     }
 
-    /* ---------- Genérico: existe pero no se cuenta ---------- */
+    /* ---------- Genérico o SIC: existen pero no se cuentan ---------- */
 
     if (maestrosService.esGenerico(codigoArticulo)) {
       return this.esGenerico(codigoArticulo);
+    }
+
+    if (maestrosService.esSIC(codigoArticulo)) {
+      return this.esSIC(codigoArticulo);
     }
 
     const detalle =
@@ -111,7 +129,6 @@ class ArticuloValidator {
     return {
       ok: true,
       provisional: false,
-      esSIC: maestrosService.esSIC(codigoArticulo),
       descripcion: detalle.descripcion,
       unidad: detalle.unidad,
     };

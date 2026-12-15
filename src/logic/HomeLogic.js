@@ -741,18 +741,6 @@ export function useHomeLogic(navigation) {
     }
 
 
-    /* ---------- AVISO SIC ---------- */
-
-    if (resultado.esSIC) {
-
-      Alert.alert(
-        'Artículo SIC',
-        `El código ${codigo} es un SIC. Asegúrate de que sea el artículo correcto antes de continuar.`
-      );
-
-    }
-
-
     /* ---------- ARTÍCULO VÁLIDO ---------- */
 
     setArticuloSinValidar(

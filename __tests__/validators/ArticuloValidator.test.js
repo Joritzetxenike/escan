@@ -88,14 +88,13 @@ describe('ArticuloValidator', () => {
 
       expect(resultado.ok).toBe(true);
       expect(resultado.provisional).toBe(false);
-      expect(resultado.esSIC).toBe(false);
 
       expect(
         maestrosService.existeArticulo
       ).toHaveBeenCalledWith('123456');
     });
 
-    test('marca esSIC si el artículo lo es', async () => {
+    test('rechaza un artículo SIC indicando el motivo', async () => {
       maestrosService.esSIC.mockReturnValue(true);
 
       const resultado =
@@ -104,8 +103,9 @@ describe('ArticuloValidator', () => {
           'A1'
         );
 
-      expect(resultado.ok).toBe(true);
-      expect(resultado.esSIC).toBe(true);
+      expect(resultado.ok).toBe(false);
+      expect(resultado.titulo).toBe('Artículo SIC');
+      expect(resultado.mensaje).toContain('123456');
     });
 
     test('devuelve la descripción y la unidad del maestro', async () => {

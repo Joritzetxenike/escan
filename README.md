@@ -128,9 +128,8 @@ El escáner requiere que un mismo código se lea **3 veces consecutivas en 1200m
      consulta la nube para saber si ya está en `Fin`. Si lo está, se libera.
 2. **Home** → "Escanear artículo" (o botón `+` para introducción manual) → `procesarArticulo()`:
    - Si la ubicación actual está **terminada** (`Fin`), el aviso "Ubicación terminada" sale **al pulsar** el botón (antes de abrir la cámara o el modal); `procesarArticulo()` conserva la misma comprobación como red de seguridad.
-   - `validarArticulo()` comprueba contra la copia local: existe ubicación escaneada → existe en `maestroArticulo` (y no es genérico).
-   - Si `tipo === 'SIC'` muestra un aviso antes de continuar.
-   - Si el artículo es **genérico** (tipo `GEN`/`GENERICO`) se rechaza indicando el motivo, aunque exista en el maestro.
+   - `validarArticulo()` comprueba contra la copia local: existe ubicación escaneada → existe en `maestroArticulo` (y no es genérico ni SIC).
+   - Si el artículo es **genérico** (tipo `GEN`/`GENERICO`) o **SIC** se rechaza indicando el motivo, aunque exista en el maestro.
    - Si el código **no existe** en el maestro, el aviso lo dice expresamente.
    - Si el artículo **ya está contado** en la ubicación (lo dice el CSV local, la fuente de verdad), avisa con su cantidad actual y ofrece **Sumar** (existente + lo tecleado), **Sobrescribir** (solo lo tecleado) o **Cancelar**. Ver más abajo.
 3. **Cantidad** → modal `CantidadModal` → `confirmarCantidad()` → `guardarMovimiento()`:
@@ -551,7 +550,7 @@ su ficha: código, descripción, unidad, tipo y si se puede contar:
 | Franja | Cuándo |
 | --- | --- |
 | Verde «Contable» | MRP |
-| Ámbar «Contable · SIC: comprueba…» | SIC |
+| Roja «No contable · Artículo SIC» | SIC |
 | Roja «No contable · Artículo genérico» | GEN |
 | Roja «No contable · No está en el maestro» | código que no está en la copia (p. ej. los `Manual`, que no se suben) |
 
@@ -681,7 +680,7 @@ CREATE TABLE public.conteo (
 - `conteo.ubicacion` guarda la ubicación completa como string `seccion-area-subzona` (ej. `50100-111-Z101`). En `SupabaseProvider` se mapean `item → articulo` y `cant → cantidad` para mantener la misma interfaz que `CsvProvider`.
 - Las columnas `stat` usan un enum con valores `'Inicio'`, `'Proceso'`, `'Fin'`.
 - La tabla `conteo` **no tiene timestamp**: `obtenerUltimosMovimientos` no ordena cronológicamente (ordena por `ubicacion, item`). Si se necesita orden real, habría que añadir `updated_at timestamp default now()`.
-- `maestroArticulo.tipo` es un enum; si es `'SIC'`, la app avisa al escanearlo y deja continuar; si es genérico (`GEN`/`GENERICO`), lo rechaza indicando el motivo.
+- `maestroArticulo.tipo` es un enum; si es `'SIC'` o genérico (`GEN`/`GENERICO`), la app lo rechaza al escanearlo indicando el motivo.
 
 ---
 

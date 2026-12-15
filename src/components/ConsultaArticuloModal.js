@@ -12,9 +12,8 @@ import { styles, colors } from '../styles/styles';
  * si se puede contar o no, en una franja de color que se lee de
  * un vistazo:
  *
- *   verde  Contable                     (MRP)
- *   ámbar  Contable · SIC: compruébalo   (SIC)
- *   rojo   No contable · genérico / no está en el maestro
+ *   verde  Contable      (MRP)
+ *   rojo   No contable · genérico / SIC / no está en el maestro
  *
  * `consulta` = resultado de `InventoryService.consultarArticulo`.
  * No guarda nada.
@@ -33,16 +32,6 @@ const franjaDe = (consulta) => {
       color: colors.danger,
       icono: 'block',
       titulo: 'No contable',
-      detalle: consulta.motivo,
-    };
-  }
-
-  if (consulta.tipo === 'SIC') {
-    return {
-      fondo: colors.warningBg,
-      color: colors.warning,
-      icono: 'warning',
-      titulo: 'Contable',
       detalle: consulta.motivo,
     };
   }
