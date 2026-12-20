@@ -145,7 +145,7 @@ El escáner requiere que un mismo código se lea **3 veces consecutivas en 1200m
 | ---------------- | -------------------- | --------------------------------------------------------------------------- |
 | `Identificacion` | IdentificacionScreen | Pide la matrícula del operario antes de entrar (se muestra en cada arranque) |
 | `Home`           | HomeScreen           | Escáner de ubicación, escaneo de artículos, últimos artículos de la sesión  |
-| `Lista`          | ListaScreen          | Abre el CSV de una ubicación escaneándola o tecleándola; lista de CSVs guardados. Exportar/borrar viven en el modal |
+| `Lista`          | ListaScreen          | Abre el CSV de una ubicación escaneándola o tecleándola; lista de CSVs guardados. Terminar ubicación, exportar y borrar viven en el modal |
 | `Estado`         | EstadoScreen         | Resumen de estados por defecto y, tras el conmutador, el árbol sección → área → ubicación con artículos por ubicación |
 | `Scanner`        | ScannerScreen        | Cámara con overlay para escanear códigos                                    |
 
@@ -224,17 +224,26 @@ por código y, si faltan, se muestran como `—`.
 
 ## Terminar una ubicación desde Lista
 
-Al pulsar el botón **"Exportar"** dentro del modal de artículos (se abre escaneando
-o tecleando la ubicación, o tocando su CSV en la lista):
+En el modal de artículos de Lista (se abre escaneando o tecleando la ubicación, o
+tocando su CSV en la lista) cerrar y compartir son **dos botones**:
 
-1. La ubicación correspondiente al archivo se marca como **`Fin`** en la base de datos (`maestroUbicacion.stat = 'Fin'`).
-2. Si **todas** las ubicaciones de su área están en `'Fin'`, el área pasa a `'Fin'`; si **todas** las áreas de su sección están en `'Fin'`, la sección pasa a `'Fin'` (mismo patrón que el cambio a `'Proceso'` al guardar movimientos).
-3. Después se abre el menú de **compartir** del sistema (correo/WhatsApp, etc.) con el CSV.
+- **Terminar ubicación** (solo si sigue abierta): pide confirmación («¿Terminar …?»)
+  y entonces:
+  1. La ubicación se marca como **`Fin`** en la base de datos (`maestroUbicacion.stat = 'Fin'`), o queda en la cola si no hay conexión.
+  2. Si **todas** las ubicaciones de su área están en `'Fin'`, el área pasa a `'Fin'`; si **todas** las áreas de su sección están en `'Fin'`, la sección pasa a `'Fin'` (mismo patrón que el cambio a `'Proceso'` al guardar movimientos).
+  3. Se libera la ubicación activa y el modal pasa a solo lectura sin cerrarse.
+- **Exportar**: solo abre el menú de **compartir** del sistema (Quick Share al PC) con
+  el CSV. Está **desactivado mientras la ubicación siga abierta** («Termina la
+  ubicación para exportarla»), para que al PC solo lleguen ficheros definitivos. No
+  cierra nada y se puede repetir.
+
+Código: `terminarUbicacion` y `exportarCsv` en `ListaScreen`, botón y bloqueo en
+`ArticulosModal` (prop `onTerminar`).
 
 Una ubicación en `'Fin'` **no admite más operaciones**:
 - Home cachea el estado de la ubicación al escanearla: con `'Fin'` no permite escanear ni introducir artículos (aviso «Ubicación terminada»). Al volver a la pestaña Home desde Lista se reconsulta el estado en el maestro (1 petición) para recoger un `'Fin'` recién marcado.
 - El modal de artículos (el mismo en Lista y en Estado) consulta él mismo `estaUbicacionFinalizada` al abrirse: con `'Fin'` no permite **editar cantidades** ni **eliminar filas**.
-- En la pestaña Lista, dentro del modal del CSV, se puede **editar la cantidad** tocándola (y **eliminar filas**): al guardar se escribe el **CSV y la base de datos** (o la cola), igual que en Estado. Todo queda bloqueado si la ubicación está en `'Fin'`. El CSV completo se sigue pudiendo borrar con **"Borrar CSV"** o exportar con **"Exportar"**.
+- En la pestaña Lista, dentro del modal del CSV, se puede **editar la cantidad** tocándola (y **eliminar filas**): al guardar se escribe el **CSV y la base de datos** (o la cola), igual que en Estado. Todo queda bloqueado si la ubicación está en `'Fin'`. El CSV completo se sigue pudiendo borrar con **"Borrar CSV"** y, una vez terminada, exportar con **"Exportar"**.
 
 ---
 
@@ -303,7 +312,7 @@ Lista y en Estado):
 
 Al repetir un artículo ya contado, el aviso explica qué hace Sumar y
 Sobrescribir con la cantidad que había, y el modal de cantidad enseña lo que
-quedará («Quedará: 12 (8 + 4)»). Exportar pide confirmación antes de terminar la
+quedará («Quedará: 12 (8 + 4)»). Terminar ubicación pide confirmación antes de cerrar la
 ubicación.
 - La matrícula es la del operario identificado en ese momento; se actualiza al
   guardar o editar la cantidad, de modo que queda constancia del último cambio.

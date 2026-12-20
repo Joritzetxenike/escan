@@ -371,6 +371,73 @@ describe('ArticulosModal', () => {
     expect(existeTexto('123456')).toBe(true);
   });
 
+  // ---------- Terminar ubicación / Exportar ----------
+
+  const exportar = () =>
+    renderer.root.findByProps({ testID: 'exportar-csv' });
+
+  test('abierta: se ve Terminar ubicación y Exportar está desactivado', async () => {
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    const onExportar = jest.fn();
+
+    await montar({ onTerminar: jest.fn(), onExportar, onBorrar: jest.fn() });
+
+    expect(existeTexto('Terminar ubicación')).toBe(true);
+    expect(existeTexto('Termina la ubicación para exportarla')).toBe(true);
+    expect(exportar().props.disabled).toBe(true);
+  });
+
+  test('terminada: no se ve Terminar ubicación y Exportar funciona', async () => {
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(true);
+
+    const onExportar = jest.fn();
+
+    await montar({ onTerminar: jest.fn(), onExportar });
+
+    expect(existeTexto('Terminar ubicación')).toBe(false);
+    expect(existeTexto('Termina la ubicación para exportarla')).toBe(false);
+    expect(exportar().props.disabled).toBe(false);
+
+    presionarPorTexto('Exportar');
+    expect(onExportar).toHaveBeenCalledWith('50100-111-Z101');
+  });
+
+  test('al terminar, Exportar se activa sin reabrir el modal', async () => {
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    const onTerminar = jest.fn().mockResolvedValue(true);
+
+    await montar({ onTerminar, onExportar: jest.fn() });
+
+    await act(async () => {
+      await renderer.root
+        .findByProps({ testID: 'terminar-ubicacion' })
+        .props.onPress();
+    });
+
+    expect(onTerminar).toHaveBeenCalledWith('50100-111-Z101');
+    expect(existeTexto('Terminar ubicación')).toBe(false);
+    expect(exportar().props.disabled).toBe(false);
+  });
+
+  test('si no se termina (cancelado), Exportar sigue desactivado', async () => {
+    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+
+    const onTerminar = jest.fn().mockResolvedValue(false);
+
+    await montar({ onTerminar, onExportar: jest.fn() });
+
+    await act(async () => {
+      await renderer.root
+        .findByProps({ testID: 'terminar-ubicacion' })
+        .props.onPress();
+    });
+
+    expect(existeTexto('Terminar ubicación')).toBe(true);
+    expect(exportar().props.disabled).toBe(true);
+  });
+
   test('no muestra acciones CSV si no se pasan los handlers', async () => {
     InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
 
@@ -382,6 +449,7 @@ describe('ArticulosModal', () => {
 
     expect(textos).not.toContain('Exportar');
     expect(textos).not.toContain('Borrar CSV');
+    expect(textos).not.toContain('Terminar ubicación');
   });
 
 

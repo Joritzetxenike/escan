@@ -128,84 +128,64 @@ export default function ListaScreen() {
     });
   };
 
-  /* ---------- EXPORTAR CSV ---------- */
-  const exportarCsv = async (nombre) => {
-    const uri = FileSystem.documentDirectory + nombre;
+  /* ---------- TERMINAR UBICACIÓN ----------
+     Cierra la ubicación (Fin) sin compartir nada. Desde el móvil
+     ya no se puede reabrir, así que un toque sin querer no debe
+     bastar: se pide confirmación.
+
+     Devuelve true si la ubicación queda terminada (también si
+     queda pendiente sin conexión), para que el modal active
+     Exportar sin tener que reabrirlo. */
+  const terminarUbicacion = async (nombre) => {
     const ubicacion = nombre.replace(/\.csv$/i, '');
 
-    /* Compartir y cerrar no son la misma cosa. Solo se cierra si
-       la ubicación sigue abierta: si ya estaba terminada, volver
-       a enviarla no cambia nada, avisa de algo que no ha pasado
-       y sin conexión encola un `finalizar` duplicado (esa
-       operación nunca se fusiona en la cola). Mismo patrón que
-       se sigue al borrar un registro. */
+    const confirmado = await confirmar(
+      `¿Terminar ${ubicacion}?`,
+      'Ya no se podrán añadir ni corregir artículos desde el móvil.',
+      'Terminar'
+    );
 
-    let sigueAbierta = true;
-    let puedeLiberarActiva = false;
+    if (!confirmado) return false;
 
     try {
-      sigueAbierta = !(await InventoryService.estaUbicacionFinalizada(
-        ubicacion
-      ));
-      puedeLiberarActiva = !sigueAbierta;
-    } catch (e) {
-      /* Sin poder comprobarlo no se cierra: cerrar a ciegas es
-         justo lo que duplica la cola. Compartir no tiene efectos
-         secundarios, así que continúa igualmente. */
+      const resultado =
+        await InventoryService.finalizarUbicacion(ubicacion);
 
-      console.error('No se pudo comprobar el estado de la ubicación:', e);
-      sigueAbierta = false;
-    }
-
-    /* ---------- Confirmación ----------
-       Exportar TERMINA la ubicación, y desde el móvil ya no se
-       puede reabrir: un toque sin querer no debe bastar. Si se
-       cancela, no se termina ni se comparte. */
-
-    if (sigueAbierta) {
-      const confirmado = await confirmar(
-        `¿Terminar ${ubicacion}?`,
-        'Ya no se podrán añadir ni corregir artículos desde el móvil. Después se abrirá el menú para compartir el CSV.',
-        'Terminar'
-      );
-
-      if (!confirmado) return;
-    }
-
-    if (sigueAbierta) {
-      try {
-        const resultado =
-          await InventoryService.finalizarUbicacion(ubicacion);
-
-        puedeLiberarActiva = true;
-
-        if (resultado?.pendiente) {
-          Alert.alert(
-            'Sin conexión',
-            `La ubicación ${ubicacion} se marcará como terminada al sincronizar`
-          );
-        } else {
-          Alert.alert(
-            'Ubicación terminada',
-            `La ubicación ${ubicacion} se ha marcado como terminada`
-          );
-        }
-      } catch (e) {
-        console.error('Error finalizando ubicación:', e);
+      if (resultado?.pendiente) {
         Alert.alert(
-          'Aviso',
-          `No se pudo marcar la ubicación ${ubicacion} como terminada`
+          'Sin conexión',
+          `La ubicación ${ubicacion} se marcará como terminada al sincronizar`
+        );
+      } else {
+        Alert.alert(
+          'Ubicación terminada',
+          `La ubicación ${ubicacion} se ha marcado como terminada. Ya puedes exportarla.`
         );
       }
+    } catch (e) {
+      console.error('Error finalizando ubicación:', e);
+      Alert.alert(
+        'Aviso',
+        `No se pudo marcar la ubicación ${ubicacion} como terminada`
+      );
+      return false;
     }
 
-    if (puedeLiberarActiva) {
-      try {
-        await ubicacionActivaService.limpiarSiCoincide(ubicacion);
-      } catch (e) {
-        console.error('No se pudo limpiar la ubicación activa:', e);
-      }
+    try {
+      await ubicacionActivaService.limpiarSiCoincide(ubicacion);
+    } catch (e) {
+      console.error('No se pudo limpiar la ubicación activa:', e);
     }
+
+    return true;
+  };
+
+  /* ---------- EXPORTAR CSV ----------
+     Solo comparte el fichero (Quick Share al PC). No cierra
+     nada: el modal solo lo deja pulsar con la ubicación ya
+     terminada, para que al PC lleguen ficheros definitivos. */
+  const exportarCsv = async (nombre) => {
+    const uri = FileSystem.documentDirectory + nombre;
 
     try {
       await Sharing.shareAsync(uri, {
@@ -463,6 +443,7 @@ export default function ListaScreen() {
         onGuardarEdicion={guardarCantidad}
         onCancelarEdicion={cerrarEdicion}
         onEliminar={borrarRegistro}
+        onTerminar={terminarUbicacion}
         onExportar={exportarCsv}
         onBorrar={borrarCsv}
       />

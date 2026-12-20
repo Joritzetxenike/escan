@@ -32,6 +32,13 @@ import { admiteDecimales, formatearCantidad } from '../helpers/cantidadHelper';
  * Con la ubicación terminada (`Fin`) el detalle se abre igual,
  * pero en solo lectura: se puede consultar, no modificar.
  *
+ *   onTerminar         (solo Lista) botón «Terminar ubicación».
+ *                      Async: devuelve true si queda terminada.
+ *                      Con él, Exportar solo se activa con la
+ *                      ubicación terminada.
+ *   onExportar         compartir el CSV
+ *   onBorrar           borrar el CSV del móvil
+ *
  *   conPlanos          muestra en la cabecera el botón de planos,
  *                      que abre la carpeta de la ubicación
  * ======================================================= */
@@ -48,6 +55,7 @@ export default function ArticulosModal({
   onGuardarEdicion,
   onEliminar,
   onCancelarEdicion,
+  onTerminar,
   onExportar,
   onBorrar,
   codigoUbicacion,
@@ -100,6 +108,18 @@ export default function ArticulosModal({
 
   const puedeEditar = Boolean(onGuardarEdicion) && !finalizada;
   const puedeEliminar = Boolean(onEliminar) && !finalizada;
+
+  /* Exportar espera a que la ubicación esté terminada, pero
+     solo donde se puede terminar (Lista). */
+  const puedeTerminar = Boolean(onTerminar) && !finalizada;
+  const exportarBloqueado = Boolean(onTerminar) && !finalizada;
+
+  const terminar = async () => {
+    const terminada = await onTerminar?.(titulo);
+    if (terminada) {
+      setFinalizada(true);
+    }
+  };
 
   const cerrarDetalle = () => {
     onCancelarEdicion?.();
@@ -204,12 +224,31 @@ export default function ArticulosModal({
             </>
           )}
 
+          {puedeTerminar && (
+            <TouchableOpacity
+              style={styles.terminarButton}
+              onPress={terminar}
+              testID="terminar-ubicacion"
+              accessibilityRole="button"
+            >
+              <MaterialIcons name="lock" size={20} color="#fff" />
+              <Text style={styles.accionText}>Terminar ubicación</Text>
+            </TouchableOpacity>
+          )}
+
           {(onExportar || onBorrar) && (
             <View style={styles.accionesCsv}>
               {onExportar && (
                 <TouchableOpacity
-                  style={[styles.accionButton, styles.accionExportar]}
+                  style={[
+                    styles.accionButton,
+                    styles.accionExportar,
+                    exportarBloqueado && styles.accionDesactivada,
+                  ]}
                   onPress={() => onExportar(titulo)}
+                  disabled={exportarBloqueado}
+                  accessibilityState={{ disabled: exportarBloqueado }}
+                  testID="exportar-csv"
                 >
                   <MaterialIcons name="file-upload" size={20} color="#fff" />
                   <Text style={styles.accionText}>Exportar</Text>
@@ -226,6 +265,12 @@ export default function ArticulosModal({
                 </TouchableOpacity>
               )}
             </View>
+          )}
+
+          {onExportar && exportarBloqueado && (
+            <Text style={styles.avisoExportar}>
+              Termina la ubicación para exportarla
+            </Text>
           )}
 
           <TouchableOpacity style={styles.closeButton} onPress={onCerrar}>
@@ -456,6 +501,25 @@ const styles = StyleSheet.create({
   },
   accionBorrar: {
     backgroundColor: colors.danger,
+  },
+  accionDesactivada: {
+    opacity: 0.4,
+  },
+  terminarButton: {
+    flexDirection: 'row',
+    gap: 6,
+    padding: 12,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 15,
+    backgroundColor: colors.success,
+  },
+  avisoExportar: {
+    marginTop: 6,
+    fontSize: 13,
+    textAlign: 'center',
+    color: colors.textSecondary,
   },
   accionText: {
     color: '#fff',

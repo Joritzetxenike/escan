@@ -46,6 +46,7 @@ jest.mock('../../src/components/ArticulosModal', () => {
   const { TouchableOpacity } = require('react-native');
 
   return ({
+    onTerminar,
     onExportar,
     onBorrar,
     titulo,
@@ -54,6 +55,12 @@ jest.mock('../../src/components/ArticulosModal', () => {
     onGuardarEdicion,
   }) => (
     <>
+      {onTerminar && (
+        <TouchableOpacity
+          testID="terminar-ubicacion"
+          onPress={() => onTerminar(titulo)}
+        />
+      )}
       {onExportar && (
         <TouchableOpacity
           testID="exportar-csv"
@@ -124,8 +131,8 @@ describe('ListaScreen', () => {
 
     jest.clearAllMocks();
 
-    /* Por defecto se acepta la confirmación de Exportar
-       («Terminar»); el resto de avisos no pulsan nada. */
+    /* Por defecto se acepta la confirmación de Terminar
+       ubicación; el resto de avisos no pulsan nada. */
     jest.spyOn(Alert, 'alert').mockImplementation((titulo, mensaje, botones) => {
       botones?.find((boton) => boton.text === 'Terminar')?.onPress?.();
     });
@@ -195,16 +202,25 @@ describe('ListaScreen', () => {
 
 
   // =====================================================
-  // COMPARTIR CUANDO YA ESTÁ CERRADA
+  // TERMINAR UBICACIÓN
   // =====================================================
 
-  it('pide confirmación antes de terminar la ubicación', async () => {
+  /* El mock del modal guarda lo que devuelve onTerminar */
+  const terminar = async () => {
+    let devuelto;
+    await act(async () => {
+      devuelto = await renderer.root
+        .findByProps({ testID: 'terminar-ubicacion' })
+        .props.onPress();
+    });
+    return devuelto;
+  };
 
-    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+  it('pide confirmación, termina la ubicación y no comparte', async () => {
 
     await montar();
     await abrirPorNombre();
-    await presionar('exportar-csv');
+    const devuelto = await terminar();
 
     expect(Alert.alert).toHaveBeenCalledWith(
       `¿Terminar ${UBICACION}?`,
@@ -218,12 +234,17 @@ describe('ListaScreen', () => {
 
     expect(InventoryService.finalizarUbicacion)
       .toHaveBeenCalledWith(UBICACION);
-    expect(Sharing.shareAsync).toHaveBeenCalled();
+    expect(ubicacionActivaService.limpiarSiCoincide)
+      .toHaveBeenCalledWith(UBICACION);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Ubicación terminada',
+      expect.stringContaining(UBICACION)
+    );
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(devuelto).toBe(true);
   });
 
-  it('si se cancela la confirmación, no termina ni comparte', async () => {
-
-    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
+  it('si se cancela la confirmación, no termina', async () => {
 
     Alert.alert.mockImplementation((titulo, mensaje, botones) => {
       botones?.find((boton) => boton.text === 'Cancelar')?.onPress?.();
@@ -231,122 +252,80 @@ describe('ListaScreen', () => {
 
     await montar();
     await abrirPorNombre();
-    await presionar('exportar-csv');
+    const devuelto = await terminar();
 
     expect(InventoryService.finalizarUbicacion).not.toHaveBeenCalled();
     expect(ubicacionActivaService.limpiarSiCoincide).not.toHaveBeenCalled();
-    expect(Sharing.shareAsync).not.toHaveBeenCalled();
+    expect(devuelto).toBe(false);
   });
 
-  it('comparte sin volver a cerrar si la ubicación ya está cerrada', async () => {
+  it('sin conexión queda pendiente y cuenta como terminada', async () => {
 
-    InventoryService.estaUbicacionFinalizada.mockResolvedValue(true);
+    InventoryService.finalizarUbicacion
+      .mockResolvedValue({ pendiente: true });
 
     await montar();
     await abrirPorNombre();
-    await presionar('exportar-csv');
-
-    expect(InventoryService.estaUbicacionFinalizada)
-      .toHaveBeenCalledWith(UBICACION);
-
-    expect(InventoryService.finalizarUbicacion)
-      .not.toHaveBeenCalled();
-
-    expect(ubicacionActivaService.limpiarSiCoincide)
-      .toHaveBeenCalledWith(UBICACION);
-
-    expect(Alert.alert).not.toHaveBeenCalledWith(
-      'Ubicación terminada',
-      expect.any(String)
-    );
-
-    expect(Sharing.shareAsync).toHaveBeenCalledWith(
-      `file:///test/${CSV}`,
-      expect.objectContaining({ mimeType: 'text/csv' })
-    );
-  });
-
-
-  // =====================================================
-  // COMPARTIR CUANDO SIGUE ABIERTA
-  // =====================================================
-
-  it('cierra la ubicación y luego comparte si sigue abierta', async () => {
-
-    InventoryService.estaUbicacionFinalizada.mockResolvedValue(false);
-
-    await montar();
-    await abrirPorNombre();
-    await presionar('exportar-csv');
-
-    expect(InventoryService.finalizarUbicacion)
-      .toHaveBeenCalledTimes(1);
-
-    expect(InventoryService.finalizarUbicacion)
-      .toHaveBeenCalledWith(UBICACION);
-
-    expect(ubicacionActivaService.limpiarSiCoincide)
-      .toHaveBeenCalledWith(UBICACION);
+    const devuelto = await terminar();
 
     expect(Alert.alert).toHaveBeenCalledWith(
-      'Ubicación terminada',
+      'Sin conexión',
       expect.stringContaining(UBICACION)
     );
-
-    expect(Sharing.shareAsync).toHaveBeenCalled();
-  });
-
-
-  // =====================================================
-  // COMPARTIR CUANDO NO SE PUEDE COMPROBAR
-  // =====================================================
-
-  it('comparte sin cerrar cuando no se puede comprobar el estado', async () => {
-
-    InventoryService.estaUbicacionFinalizada
-      .mockRejectedValue(new Error('sin red'));
-
-    await montar();
-    await abrirPorNombre();
-    await presionar('exportar-csv');
-
-    /* Cerrar a ciegas es lo que duplica la cola */
-
-    expect(InventoryService.finalizarUbicacion)
-      .not.toHaveBeenCalled();
-
     expect(ubicacionActivaService.limpiarSiCoincide)
-      .not.toHaveBeenCalled();
-
-    expect(Sharing.shareAsync).toHaveBeenCalled();
+      .toHaveBeenCalledWith(UBICACION);
+    expect(devuelto).toBe(true);
   });
 
-
-  // =====================================================
-  // COMPARTIR AUNQUE EL CIERRE FALLE
-  // =====================================================
-
-  it('comparte aunque no se pueda marcar la ubicación como terminada', async () => {
-
-    InventoryService.estaUbicacionFinalizada
-      .mockResolvedValue(false);
+  it('si no se puede terminar, avisa y no libera la ubicación activa', async () => {
 
     InventoryService.finalizarUbicacion
       .mockRejectedValue(new Error('fallo'));
 
     await montar();
     await abrirPorNombre();
-    await presionar('exportar-csv');
+    const devuelto = await terminar();
 
     expect(Alert.alert).toHaveBeenCalledWith(
       'Aviso',
       expect.any(String)
     );
+    expect(ubicacionActivaService.limpiarSiCoincide).not.toHaveBeenCalled();
+    expect(devuelto).toBe(false);
+  });
 
-    expect(ubicacionActivaService.limpiarSiCoincide)
-      .not.toHaveBeenCalled();
 
-    expect(Sharing.shareAsync).toHaveBeenCalled();
+  // =====================================================
+  // EXPORTAR: SOLO COMPARTE
+  // =====================================================
+
+  it('exportar solo comparte el CSV, sin terminar nada', async () => {
+
+    await montar();
+    await abrirPorNombre();
+    await presionar('exportar-csv');
+
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      `file:///test/${CSV}`,
+      expect.objectContaining({ mimeType: 'text/csv' })
+    );
+    expect(InventoryService.finalizarUbicacion).not.toHaveBeenCalled();
+    expect(InventoryService.estaUbicacionFinalizada).not.toHaveBeenCalled();
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  it('avisa si no se puede compartir', async () => {
+
+    Sharing.shareAsync.mockRejectedValue(new Error('sin app'));
+
+    await montar();
+    await abrirPorNombre();
+    await presionar('exportar-csv');
+
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Error',
+      'No se pudo exportar el CSV'
+    );
   });
 
 
