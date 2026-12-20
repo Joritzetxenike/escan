@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -605,6 +605,55 @@ export function useHomeLogic(navigation) {
   };
 
 
+  /* ---------- UBICACIÓN EN RECUENTO ----------
+     Aviso (no bloqueo) si otra matrícula ya tiene algo guardado
+     en la ubicación. Se mira al cambiar de ubicación y al escanear
+     su primer artículo. Las matrículas aceptadas con «Contar
+     igualmente» no se vuelven a avisar en esa ubicación.
+
+     Devuelve false si el operario cancela. */
+
+  const recuentoAceptado = useRef({ ubicacion: null, matriculas: [] });
+
+  const confirmarRecuento = async (codigoUbicacion) => {
+
+    if (recuentoAceptado.current.ubicacion !== codigoUbicacion) {
+      recuentoAceptado.current = { ubicacion: codigoUbicacion, matriculas: [] };
+    }
+
+    const otras =
+      await InventoryService.otrosOperariosEnUbicacion(codigoUbicacion);
+
+    const nuevas = (otras ?? []).filter(
+      (m) => !recuentoAceptado.current.matriculas.includes(m)
+    );
+
+    if (nuevas.length === 0) return true;
+
+    const quien = nuevas.length === 1
+      ? `la matrícula ${nuevas[0]}`
+      : `las matrículas ${nuevas.join(', ')}`;
+
+    const contar = await new Promise((resolve) => {
+      Alert.alert(
+        'Ubicación en recuento',
+        `${codigoUbicacion} ya la está contando ${quien}. ¿Seguro que quieres contarla?`,
+        [
+          { text: 'Cancelar', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Contar igualmente', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) }
+      );
+    });
+
+    if (contar) {
+      recuentoAceptado.current.matriculas.push(...nuevas);
+    }
+
+    return contar;
+  };
+
+
   const cargarUbicacion = async (codigo) => {
 
     if (cargandoUbicacionActiva) {
@@ -640,6 +689,19 @@ export function useHomeLogic(navigation) {
         );
 
         return false;
+      }
+
+      /* ---------- ¿La está contando otro? ----------
+         Solo al cambiar de ubicación: volver a escanear la activa
+         no avisa. Si cancela, el modal de entrada se cierra (no
+         hay nada que corregir en lo tecleado). */
+
+      if (codigoNormalizado !== ubicacionActiva) {
+
+        const seguir = await confirmarRecuento(codigoNormalizado);
+
+        if (!seguir) return true;
+
       }
 
       const finalizada =
@@ -738,6 +800,32 @@ export function useHomeLogic(navigation) {
       );
 
       return false;
+    }
+
+
+    /* ---------- PRIMER ARTÍCULO: ¿LA ESTÁ CONTANDO OTRO? ----------
+       Se vuelve a mirar al empezar a contar, por si otro operario
+       ha empezado desde que se escaneó la ubicación. */
+
+    let primerArticulo = false;
+
+    try {
+
+      primerArticulo =
+        !(await InventoryService.tieneArticulosContados(ubicacion));
+
+    } catch (e) {
+
+      console.error('No se pudo comprobar si la ubicación tiene artículos:', e);
+
+    }
+
+    if (primerArticulo) {
+
+      const seguir = await confirmarRecuento(ubicacion);
+
+      if (!seguir) return true;
+
     }
 
 

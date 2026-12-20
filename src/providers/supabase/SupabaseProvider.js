@@ -393,6 +393,21 @@ const SupabaseProvider = {
     return true;
   },
 
+  async obtenerMatriculasUbicacion(ubicacion) {
+    const { data, error } = await supabase
+      .from('conteo')
+      .select('matricula')
+      .eq('ubicacion', ubicacion);
+
+    if (error) throw error;
+
+    const matriculas = (data || [])
+      .map((row) => (row.matricula == null ? '' : String(row.matricula).trim()))
+      .filter(Boolean);
+
+    return [...new Set(matriculas)];
+  },
+
   async obtenerUltimosMovimientos(limite = 20) {
     const { data, error } = await supabase
       .from('conteo')

@@ -139,6 +139,23 @@ El escáner requiere que un mismo código se lea **3 veces consecutivas en 1200m
 
 ---
 
+### Ubicación en recuento (aviso)
+
+Para no contar dos veces la misma ubicación, la app mira en `conteo` si **otra
+matrícula** ya tiene algo guardado en ella (`InventoryService.otrosOperariosEnUbicacion`
+→ `SupabaseProvider.obtenerMatriculasUbicacion`). Lo mira en dos momentos:
+
+1. al cambiar de ubicación (escaneando o tecleando; volver a escanear la activa no
+   consulta);
+2. al escanear el **primer artículo** de la ubicación (CSV local vacío), por si otro
+   empezó mientras tanto.
+
+Si encuentra alguna, pregunta «Ubicación en recuento: LIN2-A01-Z01 ya la está contando
+la matrícula 27. ¿Seguro que quieres contarla?» (solo el número, sin nombre), con
+**Cancelar** / **Contar igualmente**. Es un aviso, no un bloqueo: una matrícula ya
+aceptada no se vuelve a avisar en esa ubicación. Sin conexión, o si la consulta
+falla, no avisa. Solo ve lo que el otro operario ya ha guardado y sincronizado.
+
 ## Pantallas
 
 | Ruta             | Pantalla             | Descripción                                                                 |

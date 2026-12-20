@@ -29,6 +29,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   obtenerCantidadGuardada: jest.fn(),
   estaUbicacionFinalizada: jest.fn(),
   tieneArticulosContados: jest.fn(),
+  otrosOperariosEnUbicacion: jest.fn(),
   consultarArticulo: jest.fn(),
   estaOnline: jest.fn(),
   sincronizarPendientes: jest.fn(),
@@ -128,6 +129,10 @@ describe('useHomeLogic', () => {
     // cambio libre solo se prueba en sus tests.
     InventoryService.tieneArticulosContados
       .mockResolvedValue(true);
+
+    // Por defecto nadie más cuenta la ubicación
+    InventoryService.otrosOperariosEnUbicacion
+      .mockResolvedValue([]);
 
     ubicacionActivaService.obtener
       .mockResolvedValue(null);
@@ -1736,6 +1741,171 @@ describe('useHomeLogic', () => {
       expect(Alert.alert).not.toHaveBeenCalled();
       expect(current.mostrarCantidad).toBe(true);
 
+    });
+
+  });
+
+
+  // =====================================================
+  // UBICACIÓN EN RECUENTO
+  // =====================================================
+
+  describe('ubicación en recuento', () => {
+
+    const pulsar = (texto) => {
+      Alert.alert.mockImplementation((titulo, mensaje, botones) => {
+        botones?.find((b) => b.text === texto)?.onPress?.();
+      });
+    };
+
+    const avisoRecuento = () =>
+      Alert.alert.mock.calls.filter((c) => c[0] === 'Ubicación en recuento');
+
+    beforeEach(() => {
+      InventoryService.validarUbicacion.mockResolvedValue({
+        ok: true,
+        ubicacion: { ubicacion: 'LIN2-A01-Z01', stat: null },
+      });
+      InventoryService.cargarUbicacion.mockResolvedValue([]);
+      InventoryService.validarArticulo.mockResolvedValue({
+        ok: true,
+        descripcion: '',
+        unidad: 'U',
+      });
+    });
+
+    test('al escanear una ubicación que cuenta otra matrícula, avisa con su número', async () => {
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27']);
+      pulsar('Contar igualmente');
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      expect(avisoRecuento()).toHaveLength(1);
+      expect(avisoRecuento()[0][1]).toBe(
+        'LIN2-A01-Z01 ya la está contando la matrícula 27. ¿Seguro que quieres contarla?'
+      );
+      expect(current.ubicacion).toBe('LIN2-A01-Z01');
+    });
+
+    test('con varias matrículas las enumera', async () => {
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27', '31']);
+      pulsar('Contar igualmente');
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      expect(avisoRecuento()[0][1]).toContain('las matrículas 27, 31');
+    });
+
+    test('si cancela no carga la ubicación y cierra la entrada manual', async () => {
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27']);
+      pulsar('Cancelar');
+
+      let devuelto;
+      await act(async () => {
+        devuelto = await current.onManualUbicacion('LIN2-A01-Z01');
+      });
+
+      expect(devuelto).toBe(true);
+      expect(current.ubicacion).toBeNull();
+      expect(ubicacionActivaService.guardar).not.toHaveBeenCalled();
+      expect(InventoryService.cargarUbicacion).not.toHaveBeenCalled();
+    });
+
+    test('sin otras matrículas no avisa', async () => {
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      expect(InventoryService.otrosOperariosEnUbicacion)
+        .toHaveBeenCalledWith('LIN2-A01-Z01');
+      expect(avisoRecuento()).toHaveLength(0);
+      expect(current.ubicacion).toBe('LIN2-A01-Z01');
+    });
+
+    test('volver a escanear la ubicación activa no consulta', async () => {
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      InventoryService.otrosOperariosEnUbicacion.mockClear();
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      expect(InventoryService.otrosOperariosEnUbicacion).not.toHaveBeenCalled();
+    });
+
+    test('en el primer artículo avisa si ha aparecido otra matrícula', async () => {
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      InventoryService.tieneArticulosContados.mockResolvedValue(false);
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27']);
+      pulsar('Contar igualmente');
+
+      await act(async () => {
+        await current.onManualCode('123456');
+      });
+
+      expect(avisoRecuento()).toHaveLength(1);
+      expect(current.mostrarCantidad).toBe(true);
+    });
+
+    test('en el primer artículo no repite la matrícula ya aceptada', async () => {
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27']);
+      pulsar('Contar igualmente');
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      InventoryService.tieneArticulosContados.mockResolvedValue(false);
+
+      await act(async () => {
+        await current.onManualCode('123456');
+      });
+
+      expect(avisoRecuento()).toHaveLength(1);
+      expect(current.mostrarCantidad).toBe(true);
+    });
+
+    test('si cancela en el primer artículo no pide la cantidad', async () => {
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      InventoryService.tieneArticulosContados.mockResolvedValue(false);
+      InventoryService.otrosOperariosEnUbicacion.mockResolvedValue(['27']);
+      pulsar('Cancelar');
+
+      let devuelto;
+      await act(async () => {
+        devuelto = await current.onManualCode('123456');
+      });
+
+      expect(devuelto).toBe(true);
+      expect(current.mostrarCantidad).toBe(false);
+      expect(current.articuloTemp).toBeNull();
+    });
+
+    test('con artículos ya contados no consulta al escanear un artículo', async () => {
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+
+      InventoryService.otrosOperariosEnUbicacion.mockClear();
+
+      await act(async () => {
+        await current.onManualCode('123456');
+      });
+
+      expect(InventoryService.otrosOperariosEnUbicacion).not.toHaveBeenCalled();
     });
 
   });

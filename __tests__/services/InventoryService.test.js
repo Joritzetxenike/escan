@@ -17,6 +17,7 @@ jest.mock('../../src/providers/DataProvider', () => ({
   obtenerUbicacion: jest.fn(),
   eliminarMovimiento: jest.fn(),
   finalizarUbicacion: jest.fn(),
+  obtenerMatriculasUbicacion: jest.fn(),
 }));
 
 jest.mock('../../src/services/conectividadService', () => ({
@@ -485,6 +486,40 @@ describe('InventoryService', () => {
       expect(FileSystem.writeAsStringAsync).not.toHaveBeenCalled();
       expect(pendientesService.encolar).not.toHaveBeenCalled();
       expect(DataProvider.guardarMovimiento).not.toHaveBeenCalled();
+    });
+
+  });
+
+  describe('otrosOperariosEnUbicacion', () => {
+
+    test('devuelve las matrículas de otros, sin la propia', async () => {
+      DataProvider.obtenerMatriculasUbicacion
+        .mockResolvedValue(['1234', '27', '31']);
+
+      expect(await InventoryService.otrosOperariosEnUbicacion('A1'))
+        .toEqual(['27', '31']);
+      expect(DataProvider.obtenerMatriculasUbicacion)
+        .toHaveBeenCalledWith('A1');
+    });
+
+    test('sin conexión no consulta y devuelve []', async () => {
+      conectividadService.estaOnline.mockResolvedValue(false);
+
+      expect(await InventoryService.otrosOperariosEnUbicacion('A1'))
+        .toEqual([]);
+      expect(DataProvider.obtenerMatriculasUbicacion)
+        .not.toHaveBeenCalled();
+    });
+
+    test('ante un error no bloquea: devuelve []', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      DataProvider.obtenerMatriculasUbicacion
+        .mockRejectedValue(new Error('permiso denegado'));
+
+      expect(await InventoryService.otrosOperariosEnUbicacion('A1'))
+        .toEqual([]);
+
+      console.error.mockRestore();
     });
 
   });

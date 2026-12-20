@@ -187,6 +187,41 @@ const InventoryService = {
   },
 
   /**
+   * Matrículas de OTROS operarios que ya tienen algo guardado en
+   * la ubicación (para el aviso «Ubicación en recuento»). Es solo
+   * un aviso, así que nunca bloquea: sin conexión o ante cualquier
+   * error devuelve [].
+   */
+  async otrosOperariosEnUbicacion(codigoUbicacion) {
+
+    if (!(await conectividadService.estaOnline())) return [];
+
+    try {
+
+      const matriculas =
+        await DataProvider.obtenerMatriculasUbicacion(
+          codigoUbicacion
+        );
+
+      conectividadService.marcarConexion();
+
+      const propia = String(authService.obtenerMatricula() ?? '').trim();
+
+      return (matriculas ?? []).filter((m) => m !== propia);
+
+    } catch (e) {
+
+      if (esErrorDeRed(e)) {
+        conectividadService.marcarSinConexion(e);
+      }
+
+      console.error('No se pudo comprobar quién cuenta la ubicación:', e);
+
+      return [];
+    }
+  },
+
+  /**
    * ¿Hay algo contado en este dispositivo para la ubicación?
    * Se mira el CSV local (la fuente de verdad de lo contado
    * aquí), así que funciona sin conexión. Sirve para dejar

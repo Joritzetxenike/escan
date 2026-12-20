@@ -128,6 +128,15 @@ const InventoryDataProvider = {
     throw new Error('obtenerUltimosMovimientos() no implementado');
   },
 
+  /**
+   * Matrículas (sin repetir) que tienen algo guardado en la
+   * ubicación: sirve para avisar si otro operario la está contando.
+   */
+  async obtenerMatriculasUbicacion(ubicacion) {
+    throw new Error('obtenerMatriculasUbicacion() no implementado');
+  },
+
+
   /* =======================================================
    * SINCRONIZACIÓN
    * ======================================================= */

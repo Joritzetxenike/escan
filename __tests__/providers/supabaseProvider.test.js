@@ -448,6 +448,46 @@ describe('SupabaseProvider', () => {
   // obtenerUbicacion
   // =====================================================
 
+  describe('obtenerMatriculasUbicacion', () => {
+
+    test('devuelve las matrículas de la ubicación sin repetir ni nulos', async () => {
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockResolvedValue({
+          data: [
+            { matricula: '27' },
+            { matricula: '27' },
+            { matricula: null },
+            { matricula: 31 },
+            { matricula: ' ' },
+          ],
+          error: null,
+        }),
+      };
+      supabase.from.mockReturnValueOnce(query);
+
+      const resultado =
+        await SupabaseProvider.obtenerMatriculasUbicacion('LIN2-A01-Z01');
+
+      expect(supabase.from).toHaveBeenCalledWith('conteo');
+      expect(query.select).toHaveBeenCalledWith('matricula');
+      expect(query.eq).toHaveBeenCalledWith('ubicacion', 'LIN2-A01-Z01');
+      expect(resultado).toEqual(['27', '31']);
+    });
+
+    test('lanza el error de Supabase', async () => {
+      supabase.from.mockReturnValueOnce({
+        select: jest.fn().mockReturnThis(),
+        eq: jest.fn().mockResolvedValue({ data: null, error: new Error('fallo') }),
+      });
+
+      await expect(
+        SupabaseProvider.obtenerMatriculasUbicacion('LIN2-A01-Z01')
+      ).rejects.toThrow('fallo');
+    });
+
+  });
+
   describe('obtenerUbicacion', () => {
 
     test('debe devolver la ubicación si existe en el maestro', async () => {
