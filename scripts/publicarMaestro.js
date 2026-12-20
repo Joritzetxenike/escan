@@ -17,8 +17,8 @@ const { crearCliente } = require('./lib/supabaseClient');
  * lee POR PÁGINAS de 1.000 filas (consultas pequeñas) y el JSON
  * se monta en el PC, una sola vez por import.
  *
- * Mismo formato que la antigua RPC `descargar_maestro_articulos`:
- *   codigos, sic, genericos, descripciones, unidad_defecto,
+ * Formato 2: codigos, sic, genericos, descripciones_lista (array
+ *   alineado con codigos), unidad_defecto,
  *   unidades (solo las que no son la unidad por defecto)
  * + generado_at y total.
  *
@@ -56,7 +56,10 @@ function construirMaestro(filas, generadoAt) {
   const codigos = [];
   const sic = [];
   const genericos = [];
-  const descripciones = {};
+  /* Array alineado con `codigos` ('' si no tiene), no un objeto
+     { código: descripción }: Hermes (el motor JS del móvil) solo
+     admite 196.607 propiedades por objeto y perdía el resto. */
+  const descripcionesLista = [];
   const conteoUnidades = new Map();
 
   for (const fila of filas) {
@@ -66,7 +69,7 @@ function construirMaestro(filas, generadoAt) {
     if (tipo === 'SIC') sic.push(fila.item);
     if (tipo === 'GEN' || tipo === 'GENERICO') genericos.push(fila.item);
 
-    if (fila.dsca && fila.dsca !== '-') descripciones[fila.item] = fila.dsca;
+    descripcionesLista.push(fila.dsca && fila.dsca !== '-' ? fila.dsca : '');
 
     if (fila.unit != null) {
       conteoUnidades.set(fila.unit, (conteoUnidades.get(fila.unit) ?? 0) + 1);
@@ -90,12 +93,13 @@ function construirMaestro(filas, generadoAt) {
   }
 
   return {
+    formato: 2,
     generado_at: generadoAt,
     total: codigos.length,
     codigos,
     sic,
     genericos,
-    descripciones,
+    descripciones_lista: descripcionesLista,
     unidad_defecto: unidadDefecto,
     unidades,
   };
@@ -164,7 +168,7 @@ async function publicarMaestro(client, { log = console.log } = {}) {
   const borrados = await limpiarVersiones(client, fichero);
 
   log(`Maestro publicado: ${fichero} (${maestro.total} artículos, ${(Buffer.byteLength(contenido) / 1048576).toFixed(1)} MB)`);
-  log(`  SIC: ${maestro.sic.length} · genéricos: ${maestro.genericos.length} · con descripción: ${Object.keys(maestro.descripciones).length} · unidad por defecto: ${maestro.unidad_defecto} (+${Object.keys(maestro.unidades).length} excepciones)`);
+  log(`  SIC: ${maestro.sic.length} · genéricos: ${maestro.genericos.length} · con descripción: ${maestro.descripciones_lista.filter(Boolean).length} · unidad por defecto: ${maestro.unidad_defecto} (+${Object.keys(maestro.unidades).length} excepciones)`);
   if (borrados.length) log(`  Versiones antiguas borradas: ${borrados.join(', ')}`);
 
   return { ...puntero, bytes: Buffer.byteLength(contenido) };

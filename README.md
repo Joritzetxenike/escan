@@ -441,18 +441,22 @@ poder validar artículos y ubicaciones **sin red**. En memoria son tres `Set`
 
 | Fichero                | Contenido                                             |
 | ---------------------- | ----------------------------------------------------- |
-| `maestro-articulos.json` | `version`, `actualizado_at`, `total`, `codigos`, `sic`, `genericos`, `descripciones`, `unidades` |
+| `maestro-articulos.json` | `version`, `actualizado_at`, `total`, `codigos`, `sic`, `genericos`, `descripciones_lista`, `unidades` |
 | `maestro-ubicaciones.json` | `version`, `actualizado_at`, `ubicaciones` (`seccion-area-subzona`) |
 | `maestros-meta.json`   | Fechas de descarga y `rechazada_hasta` (aplazamiento) |
 
-`descripciones` y `unidades` son mapas **código → valor** para enriquecer la UI
-sin tocar el CSV (pantalla del CSV en Lista, modal de cantidad, artículo ya
-contado, entrada manual). La RPC `descargar_maestro_articulos()` manda todas las
-descripciones (~10 MB de los ~14 MB de la descarga) y las unidades como
-`unidad_defecto` (la más común, `U`) + `unidades` solo con las excepciones. Las
-copias antiguas siguen siendo válidas y muestran `—` hasta refrescarlas (⟳).
-La RPC amplía su `statement_timeout` a 30 s: con ~279.000 artículos el límite
-de ~3 s de `anon` no basta.
+En memoria, `descripciones` y `unidades` son `Map` **código → valor** para
+enriquecer la UI sin tocar el CSV (pantalla del CSV en Lista, modal de cantidad,
+artículo ya contado, entrada manual). Las unidades van como `unidad_defecto` (la
+más común, `U`) + `unidades` solo con las excepciones.
+
+**Las descripciones van en un array alineado con `codigos`** (`descripciones_lista[i]`
+es la de `codigos[i]`, `''` si no tiene), tanto en el fichero publicado (`formato: 2`)
+como en la copia del disco. No pueden ir en un objeto `{ código: descripción }`:
+Hermes, el motor JS de la app, solo admite **196.607 propiedades por objeto** y con
+~279.000 artículos se perdían unas 83.000 descripciones (VACIA entre ellas). Los
+ficheros y copias antiguas con el objeto se siguen leyendo
+(`maestrosService.mapaDescripciones`).
 
 El maestro de artículos **se descarga como un fichero de Supabase Storage**, no de
 la base de datos. Antes cada móvil llamaba a la RPC `descargar_maestro_articulos()`,

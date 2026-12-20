@@ -733,9 +733,24 @@ describe('SupabaseProvider', () => {
       expect(supabase.rpc).not.toHaveBeenCalled();
       expect(maestro).toEqual({
         codigos: ['A', 'B'], sic: ['B'], genericos: [],
+        descripcionesLista: null,
         descripciones: { A: 'TUBO' }, unidades: { B: 'K' },
         unidadDefecto: 'U', generadoAt: PUNTERO.generado_at,
       });
+    });
+
+    test('formato 2: pasa la lista de descripciones', async () => {
+      global.fetch = jest.fn()
+        .mockResolvedValueOnce(respuesta(200, PUNTERO))
+        .mockResolvedValueOnce(respuesta(200, {
+          formato: 2, generado_at: PUNTERO.generado_at,
+          codigos: ['A', 'B'], sic: [], genericos: [],
+          descripciones_lista: ['TUBO', ''], unidad_defecto: 'U', unidades: {},
+        }));
+
+      const maestro = await SupabaseProvider.obtenerMaestroArticulos();
+
+      expect(maestro.descripcionesLista).toEqual(['TUBO', '']);
     });
 
     test('si falla la descarga del fichero, lanza', async () => {

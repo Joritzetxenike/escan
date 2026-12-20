@@ -260,7 +260,8 @@ const SupabaseProvider = {
    * (20261215000000_borrar_rpc_descargar_maestro.sql): si no hay
    * fichero publicado, se avisa con un mensaje claro.
    *
-   * Devuelve `{ codigos, sic, genericos, descripciones, unidades,
+   * Devuelve `{ codigos, sic, genericos, descripcionesLista,
+   * descripciones, unidades,
    * unidadDefecto, generadoAt }`.
    */
   async obtenerMaestroArticulos() {
@@ -289,6 +290,11 @@ const SupabaseProvider = {
       codigos: data?.codigos ?? [],
       sic: data?.sic ?? [],
       genericos: data?.genericos ?? [],
+      /* Ficheros nuevos: array alineado con `codigos`. Los
+         antiguos traían un objeto { código: descripción }. */
+      descripcionesLista: Array.isArray(data?.descripciones_lista)
+        ? data.descripciones_lista
+        : null,
       descripciones: data?.descripciones ?? {},
       /* Solo las excepciones; el resto usa `unidadDefecto`. */
       unidades: data?.unidades ?? {},

@@ -203,6 +203,38 @@ const normalizarMapa = (valor) =>
 const crearMapa = (valor) =>
   new Map(Object.entries(normalizarMapa(valor)));
 
+/* Descripciones: array alineado con `codigos` (formato nuevo) o,
+   en ficheros y copias antiguas, objeto { código: descripción }.
+   El objeto no sirve con el maestro entero: Hermes solo admite
+   196.607 propiedades por objeto y las demás se perdían (unas
+   83.000 descripciones, VACIA entre ellas). El Map no tiene ese
+   límite. */
+const mapaDescripciones = (codigos, lista, objeto) => {
+
+  if (Array.isArray(lista) && Array.isArray(codigos)) {
+
+    const mapa = new Map();
+
+    codigos.forEach((codigo, i) => {
+      const descripcion = lista[i];
+      if (typeof descripcion === 'string' && descripcion !== '') {
+        mapa.set(codigo, descripcion);
+      }
+    });
+
+    return mapa;
+
+  }
+
+  return crearMapa(objeto);
+
+};
+
+/* Lista alineada con `codigos` a partir de un Map, para guardar
+   la copia en disco sin un objeto gigante. */
+const listaDescripciones = (codigos, mapa) =>
+  codigos.map((codigo) => mapa.get(codigo) ?? '');
+
 /* La RPC manda la unidad más común aparte y en `unidades`
    solo las excepciones (para no añadir ~6 MB a la descarga). */
 const normalizarUnidad = (valor) =>
@@ -227,7 +259,11 @@ const construirCache = (articulos, ubicaciones, revisadoAt = null) => {
     codigos: new Set(articulos.codigos),
     sic: new Set(articulos.sic ?? []),
     genericos: new Set(articulos.genericos ?? []),
-    descripciones: crearMapa(articulos.descripciones),
+    descripciones: mapaDescripciones(
+      articulos.codigos,
+      articulos.descripciones_lista,
+      articulos.descripciones
+    ),
     unidades: crearMapa(articulos.unidades),
     unidadDefecto: normalizarUnidad(articulos.unidad_defecto),
     ubicaciones: Array.isArray(ubicaciones?.ubicaciones)
@@ -490,8 +526,11 @@ const descargar = async () => {
       ? maestro.genericos
       : [];
 
-    const descripciones =
-      normalizarMapa(maestro?.descripciones);
+    const descripciones = mapaDescripciones(
+      codigos,
+      maestro?.descripcionesLista,
+      maestro?.descripciones
+    );
 
     const unidades =
       normalizarMapa(maestro?.unidades);
@@ -526,7 +565,7 @@ const descargar = async () => {
       codigos,
       sic,
       genericos,
-      descripciones,
+      descripciones_lista: listaDescripciones(codigos, descripciones),
       unidades,
       unidad_defecto: unidadDefecto,
       generado_at: maestro?.generadoAt ?? null,
@@ -545,7 +584,7 @@ const descargar = async () => {
       codigos: new Set(codigos),
       sic: new Set(sic),
       genericos: new Set(genericos),
-      descripciones: crearMapa(descripciones),
+      descripciones,
       unidades: crearMapa(unidades),
       unidadDefecto,
       ubicaciones: new Set(ubicaciones),

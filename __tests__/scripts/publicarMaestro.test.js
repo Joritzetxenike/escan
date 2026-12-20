@@ -12,10 +12,11 @@ describe('publicarMaestro · construirMaestro', () => {
 
   const maestro = construirMaestro(FILAS, '2026-12-14T10:00:00.000Z');
 
-  test('mismo formato que esperaba la app de la RPC', () => {
+  test('formato 2: claves del fichero', () => {
     expect(Object.keys(maestro).sort()).toEqual([
-      'codigos', 'descripciones', 'generado_at', 'genericos', 'sic', 'total', 'unidad_defecto', 'unidades',
+      'codigos', 'descripciones_lista', 'formato', 'generado_at', 'genericos', 'sic', 'total', 'unidad_defecto', 'unidades',
     ]);
+    expect(maestro.formato).toBe(2);
     expect(maestro.generado_at).toBe('2026-12-14T10:00:00.000Z');
     expect(maestro.total).toBe(5);
     expect(maestro.codigos).toEqual(['A1', 'A2', 'A3', 'A4', 'A5']);
@@ -26,8 +27,18 @@ describe('publicarMaestro · construirMaestro', () => {
     expect(maestro.genericos).toEqual(['A3']);
   });
 
-  test('descripciones sin las vacías ni «-»', () => {
-    expect(maestro.descripciones).toEqual({ A1: 'TUBO', A3: 'CABLE', A5: 'CHAPA' });
+  test('descripciones en un array alineado con codigos, sin las vacías ni «-»', () => {
+    expect(maestro.descripciones_lista).toEqual(['TUBO', '', 'CABLE', '', 'CHAPA']);
+  });
+
+  test('con más de 196.607 artículos no hay ningún objeto gigante (límite de Hermes)', () => {
+    const muchas = Array.from({ length: 200000 }, (_, i) => ({
+      item: `C${i}`, dsca: `D${i}`, tipo: 'MRP', unit: 'U',
+    }));
+    const grande = construirMaestro(muchas, '2026-12-20T00:00:00.000Z');
+    expect(grande.descripciones_lista).toHaveLength(200000);
+    expect(grande.descripciones_lista[199999]).toBe('D199999');
+    expect(grande.descripciones).toBeUndefined();
   });
 
   test('unidad más común aparte y solo las excepciones', () => {

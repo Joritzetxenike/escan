@@ -316,6 +316,32 @@ describe('maestrosService', () => {
       });
     });
 
+    test('lee una copia en disco con descripciones_lista', async () => {
+
+      mockArchivos[ARTICULOS] = JSON.stringify({
+        version: 1,
+        actualizado_at: new Date().toISOString(),
+        total: 2,
+        codigos: ['VACIA', '123456'],
+        sic: [],
+        genericos: [],
+        descripciones_lista: ['UBICACION VACIA', 'Tornillo'],
+        unidad_defecto: 'U',
+      });
+
+      jest.resetModules();
+
+      const suelto =
+        require('../../src/services/maestrosService').default;
+
+      await suelto.asegurarListo();
+
+      expect(suelto.obtenerDetalleArticulo('VACIA').descripcion)
+        .toBe('UBICACION VACIA');
+      expect(suelto.obtenerDetalleArticulo('123456').descripcion)
+        .toBe('Tornillo');
+    });
+
     test('no vuelve a pedir la copia a Supabase', async () => {
       await maestrosService.asegurarListo();
 
@@ -347,9 +373,12 @@ describe('maestrosService', () => {
       expect(articulos.codigos).toEqual(MAESTRO.codigos);
       expect(articulos.sic).toEqual(MAESTRO.sic);
       expect(articulos.genericos).toEqual(MAESTRO.genericos);
-      expect(articulos.descripciones).toEqual(
-        MAESTRO.descripciones
-      );
+      /* En disco, array alineado con codigos (no un objeto:
+         límite de Hermes). */
+      expect(articulos.descripciones).toBeUndefined();
+      expect(articulos.descripciones_lista).toEqual([
+        'Tornillo hexagonal', 'Arandela', '', '', '', '',
+      ]);
       expect(articulos.unidades).toEqual(MAESTRO.unidades);
       expect(articulos.total).toBe(MAESTRO.codigos.length);
 
@@ -381,8 +410,34 @@ describe('maestrosService', () => {
 
       const articulos = JSON.parse(mockArchivos[ARTICULOS]);
 
-      expect(articulos.descripciones).toEqual({});
+      expect(articulos.descripciones_lista).toEqual(
+        MAESTRO.codigos.map(() => '')
+      );
       expect(articulos.unidades).toEqual({});
+    });
+
+    test('formato 2: descripciones en lista alineada con codigos', async () => {
+
+      DataProvider.obtenerMaestroArticulos
+        .mockResolvedValue({
+          codigos: ['VACIA', 'A1', 'A2'],
+          sic: [],
+          genericos: [],
+          descripcionesLista: ['UBICACION VACIA', '', 'TUBO'],
+          unidades: {},
+          unidadDefecto: 'U',
+        });
+
+      await maestrosService.descargar();
+
+      expect(maestrosService.obtenerDetalleArticulo('VACIA'))
+        .toEqual({ descripcion: 'UBICACION VACIA', unidad: 'U' });
+      expect(maestrosService.obtenerDetalleArticulo('A1').descripcion).toBe('');
+      expect(maestrosService.obtenerDetalleArticulo('A2').descripcion).toBe('TUBO');
+
+      const articulos = JSON.parse(mockArchivos[ARTICULOS]);
+      expect(articulos.descripciones_lista)
+        .toEqual(['UBICACION VACIA', '', 'TUBO']);
     });
 
     test('escribe de forma atómica (tmp + renombrado)', async () => {
