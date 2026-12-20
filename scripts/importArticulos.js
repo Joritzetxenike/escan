@@ -52,6 +52,9 @@ const { publicarMaestro } = require('./publicarMaestro');
 
 const TIPOS_VALIDOS = new Set(['MRP', 'SIC', 'GEN']);
 
+/** Artículos que crea una migración y que el import nunca borra. */
+const ARTICULOS_PROTEGIDOS = new Set(['VACIA']);
+
 const ALIAS = {
   item: ['ITEM', 'ARTICULO', 'ARTULO'],
   dsca: ['DSCA', 'DESCRIPCION', 'DESCRIPCI'],
@@ -251,7 +254,11 @@ async function main() {
 
   const enCsv = new Set(articulos.map((a) => a.item));
 
-  const sobrantes = [...enSupabase].filter((item) => !enCsv.has(item));
+  /* VACIA (marca de ubicación vacía) no viene en el CSV del ERP:
+     se crea con su migración y no se borra nunca. */
+  const sobrantes = [...enSupabase].filter(
+    (item) => !enCsv.has(item) && !ARTICULOS_PROTEGIDOS.has(item)
+  );
 
   const porTipo = {};
   articulos.forEach((a) => {

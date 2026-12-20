@@ -8,6 +8,7 @@ import ubicacionActivaService from '../services/ubicacionActivaService';
 import useConectividad from './useConectividad';
 import { esUbicacionTerminada } from '../helpers/redHelper';
 import { sumarCantidades, validarCantidad } from '../helpers/cantidadHelper';
+import { ARTICULO_VACIA, esArticuloVacia } from '../helpers/articuloVacia';
 
 export function useHomeLogic(navigation) {
 
@@ -783,6 +784,11 @@ export function useHomeLogic(navigation) {
       return true;
     }
 
+    /* VACIA se acepta tecleado en minúsculas. */
+    const esVacia = esArticuloVacia(codigo);
+
+    if (esVacia) codigo = ARTICULO_VACIA;
+
     const resultado =
       await InventoryService.validarArticulo(
         codigo,
@@ -820,11 +826,77 @@ export function useHomeLogic(navigation) {
 
     }
 
+    /* ---------- VACIA: EXCLUSIVO ----------
+       VACIA solo en una ubicación sin nada contado, y nada más
+       en una ubicación marcada como vacía. */
+
+    if (!primerArticulo) {
+
+      let marcadaVacia = false;
+
+      try {
+
+        marcadaVacia =
+          await InventoryService.estaMarcadaVacia(ubicacion);
+
+      } catch (e) {
+
+        console.error('No se pudo comprobar si la ubicación está marcada como vacía:', e);
+
+      }
+
+      if (esVacia) {
+
+        Alert.alert(
+          marcadaVacia
+            ? 'Ya está marcada como vacía'
+            : 'Ubicación con artículos',
+          marcadaVacia
+            ? `${ubicacion} ya tiene VACIA. Termínala desde Lista de escaneos.`
+            : `${ubicacion} ya tiene artículos contados: no se puede marcar como vacía.`
+        );
+
+        return true;
+
+      }
+
+      if (marcadaVacia) {
+
+        Alert.alert(
+          'Ubicación marcada como vacía',
+          `${ubicacion} está marcada como vacía. Para contar artículos, borra antes VACIA desde Lista de escaneos.`
+        );
+
+        return true;
+
+      }
+
+    }
+
     if (primerArticulo) {
 
       const seguir = await confirmarRecuento(ubicacion);
 
       if (!seguir) return true;
+
+    }
+
+
+    /* ---------- VACIA: SE GUARDA CON 0, SIN PEDIR CANTIDAD ---------- */
+
+    if (esVacia) {
+
+      await guardarCantidad({
+        codigo: ARTICULO_VACIA,
+        cantidad: 0,
+        detalle: {
+          descripcion: resultado.descripcion ?? '',
+          unidad: resultado.unidad ?? '',
+        },
+        provisional: resultado.provisional === true,
+      });
+
+      return true;
 
     }
 
@@ -1160,11 +1232,44 @@ export function useHomeLogic(navigation) {
         return;
       }
 
+      await guardarCantidad({
+        codigo: articuloTemp,
+        cantidad: cantidadFinal,
+        detalle: detalleArticulo,
+        provisional: articuloSinValidar,
+      });
+
+    } catch (e) {
+
+      console.error(e);
+
+      Alert.alert(
+        'Error',
+        'No se pudo guardar el registro'
+      );
+
+    }
+
+  };
+
+
+  /* Guarda un artículo ya validado (CSV + servidor o cola) y lo
+     pone en últimos. La usan `confirmarCantidad` y VACIA, que se
+     guarda con 0 sin pasar por el modal de cantidad. */
+  const guardarCantidad = async ({
+    codigo,
+    cantidad,
+    detalle,
+    provisional,
+  }) => {
+
+    try {
+
       const movimiento =
 InventoryService.crearMovimiento(
           ubicacion,
-          articuloTemp,
-          cantidadFinal
+          codigo,
+          cantidad
         );
 
 
@@ -1172,7 +1277,7 @@ InventoryService.crearMovimiento(
         await InventoryService.guardarMovimiento(
           movimiento,
           {
-            provisionalArticulo: articuloSinValidar,
+            provisionalArticulo: provisional,
             ubicacionProvisional: ubicacionSinValidar,
           }
         );
@@ -1184,8 +1289,8 @@ InventoryService.crearMovimiento(
         prev => [
           {
             ...movimiento,
-            descripcion: detalleArticulo?.descripcion ?? '',
-            unidad: detalleArticulo?.unidad ?? '',
+            descripcion: detalle?.descripcion ?? '',
+            unidad: detalle?.unidad ?? '',
             pendiente: resultado?.pendiente === true,
           },
           ...prev,

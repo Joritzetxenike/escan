@@ -30,6 +30,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   estaUbicacionFinalizada: jest.fn(),
   tieneArticulosContados: jest.fn(),
   otrosOperariosEnUbicacion: jest.fn(),
+  estaMarcadaVacia: jest.fn(),
   consultarArticulo: jest.fn(),
   estaOnline: jest.fn(),
   sincronizarPendientes: jest.fn(),
@@ -133,6 +134,10 @@ describe('useHomeLogic', () => {
     // Por defecto nadie más cuenta la ubicación
     InventoryService.otrosOperariosEnUbicacion
       .mockResolvedValue([]);
+
+    // Por defecto la ubicación no está marcada como vacía
+    InventoryService.estaMarcadaVacia
+      .mockResolvedValue(false);
 
     ubicacionActivaService.obtener
       .mockResolvedValue(null);
@@ -1906,6 +1911,120 @@ describe('useHomeLogic', () => {
       });
 
       expect(InventoryService.otrosOperariosEnUbicacion).not.toHaveBeenCalled();
+    });
+
+  });
+
+  describe('artículo VACIA', () => {
+
+    const titulos = () => Alert.alert.mock.calls.map((c) => c[0]);
+
+    beforeEach(async () => {
+      InventoryService.validarUbicacion.mockResolvedValue({
+        ok: true,
+        ubicacion: { ubicacion: 'LIN2-A01-Z01', stat: null },
+      });
+      InventoryService.cargarUbicacion.mockResolvedValue([]);
+      InventoryService.validarArticulo.mockResolvedValue({
+        ok: true,
+        descripcion: 'UBICACION VACIA',
+        unidad: 'U',
+      });
+      InventoryService.crearMovimiento.mockImplementation(
+        (ubicacion, articulo, cantidad) => ({ ubicacion, articulo, cantidad })
+      );
+      InventoryService.guardarMovimiento.mockResolvedValue({ pendiente: false });
+
+      await act(async () => {
+        await current.procesarEscaneo('ubicacion', 'LIN2-A01-Z01');
+      });
+      Alert.alert.mockClear();
+    });
+
+    test('en una ubicación sin nada se guarda con 0 sin pedir cantidad', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(false);
+
+      await act(async () => {
+        await current.onManualCode('VACIA');
+      });
+
+      expect(current.mostrarCantidad).toBe(false);
+      expect(InventoryService.guardarMovimiento).toHaveBeenCalledWith(
+        { ubicacion: 'LIN2-A01-Z01', articulo: 'VACIA', cantidad: 0 },
+        expect.anything()
+      );
+      expect(current.ultimosArticulos[0]).toMatchObject({
+        articulo: 'VACIA',
+        cantidad: 0,
+      });
+    });
+
+    test('en minúsculas se trata igual', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(false);
+
+      await act(async () => {
+        await current.onManualCode(' vacia ');
+      });
+
+      expect(InventoryService.validarArticulo)
+        .toHaveBeenCalledWith('VACIA', 'LIN2-A01-Z01');
+      expect(InventoryService.guardarMovimiento).toHaveBeenCalledWith(
+        expect.objectContaining({ articulo: 'VACIA', cantidad: 0 }),
+        expect.anything()
+      );
+    });
+
+    test('con artículos ya contados avisa y no guarda', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(true);
+
+      await act(async () => {
+        await current.onManualCode('VACIA');
+      });
+
+      expect(titulos()).toContain('Ubicación con artículos');
+      expect(InventoryService.guardarMovimiento).not.toHaveBeenCalled();
+      expect(current.mostrarCantidad).toBe(false);
+    });
+
+    test('repetido avisa de que ya está marcada y no guarda', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(true);
+      InventoryService.estaMarcadaVacia.mockResolvedValue(true);
+
+      await act(async () => {
+        await current.onManualCode('VACIA');
+      });
+
+      expect(titulos()).toContain('Ya está marcada como vacía');
+      expect(InventoryService.guardarMovimiento).not.toHaveBeenCalled();
+      expect(current.mostrarExistente).toBe(false);
+    });
+
+    test('otro artículo en una ubicación marcada como vacía avisa y no pide cantidad', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(true);
+      InventoryService.estaMarcadaVacia.mockResolvedValue(true);
+      InventoryService.validarArticulo.mockResolvedValue({
+        ok: true,
+        descripcion: 'TORNILLO',
+        unidad: 'U',
+      });
+
+      await act(async () => {
+        await current.onManualCode('123456');
+      });
+
+      expect(titulos()).toContain('Ubicación marcada como vacía');
+      expect(current.mostrarCantidad).toBe(false);
+      expect(InventoryService.guardarMovimiento).not.toHaveBeenCalled();
+    });
+
+    test('un artículo normal en una ubicación con artículos sigue pidiendo cantidad', async () => {
+      InventoryService.tieneArticulosContados.mockResolvedValue(true);
+
+      await act(async () => {
+        await current.onManualCode('123456');
+      });
+
+      expect(current.mostrarCantidad).toBe(true);
     });
 
   });

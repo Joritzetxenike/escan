@@ -156,6 +156,23 @@ la matrícula 27. ¿Seguro que quieres contarla?» (solo el número, sin nombre)
 aceptada no se vuelve a avisar en esa ubicación. Sin conexión, o si la consulta
 falla, no avisa. Solo ve lo que el otro operario ya ha guardado y sincronizado.
 
+### Ubicación vacía (VACIA)
+
+Una ubicación sin ningún artículo se marca con el artículo especial **`VACIA`**
+(tecleado con + o escaneado; también en minúsculas). Se guarda con **cantidad 0 sin
+pedir cantidad**, así la ubicación tiene CSV (`LIN2-A01-Z01;VACIA;0;27`) y sigue el
+flujo normal: Terminar ubicación → Exportar.
+
+Es exclusivo (`HomeLogic.procesarArticulo`, `InventoryService.estaMarcadaVacia`):
+
+- si la ubicación ya tiene artículos, VACIA se rechaza («Ubicación con artículos»);
+- si ya tiene VACIA, otro artículo se rechaza («Ubicación marcada como vacía»): hay que
+  borrar antes VACIA desde Lista de escaneos.
+
+VACIA existe en `maestroArticulo` por la migración `20261220000000_articulo_vacia.sql`
+(necesario por la FK de `conteo`); tras aplicarla hay que volver a publicar el maestro.
+`scripts/importArticulos.js --borrar-sobrantes` nunca lo borra.
+
 ## Pantallas
 
 | Ruta             | Pantalla             | Descripción                                                                 |

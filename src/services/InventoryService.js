@@ -7,6 +7,7 @@ import maestrosService from './maestrosService';
 import pendientesService from './pendientesService';
 import authService from './authService';
 import { esErrorDeRed } from '../helpers/redHelper';
+import { ARTICULO_VACIA } from '../helpers/articuloVacia';
 
 /* =======================================================
  * SERVICIO DE INVENTARIO
@@ -233,6 +234,23 @@ const InventoryService = {
       await CsvProvider.obtenerArticulosUbicacion(ubicacion);
 
     return registros.length > 0;
+
+  },
+
+  /**
+   * ¿La ubicación está marcada como vacía (tiene VACIA en el CSV
+   * local)? Solo mira el CSV, sin red: se consulta antes de cada
+   * artículo nuevo.
+   */
+  async estaMarcadaVacia(ubicacion) {
+
+    const registro =
+      await CsvProvider.obtenerRegistroUbicacion(
+        ubicacion,
+        ARTICULO_VACIA
+      );
+
+    return registro != null;
 
   },
 
