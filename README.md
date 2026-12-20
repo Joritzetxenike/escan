@@ -565,6 +565,11 @@ La lógica vive en `maestrosService.sugerirArticulos()` y
 `HomeLogic`), y el desplegable en `ManualCodeModal` a través del prop opcional
 `sugerencias`; el detalle del código tecleado se pide con `obtenerDetalle`.
 
+Al teclear una **ubicación** a mano (Inicio y Lista de escaneos) se sugieren igual
+las ubicaciones de la copia local que empiezan por lo tecleado (mínimo 2
+caracteres, hasta 8, ordenadas), con `maestrosService.sugerirUbicaciones()`. Sin
+línea de detalle.
+
 ### Artículo ya contado: sumar o sobrescribir
 
 Al escanear/teclear un artículo que **ya está contado en la ubicación**, la app

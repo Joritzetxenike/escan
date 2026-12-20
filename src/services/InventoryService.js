@@ -641,6 +641,11 @@ const InventoryService = {
     return maestrosService.sugerirArticulos(texto, limite);
   },
 
+  /* Sugerencias para teclear una ubicación a mano. */
+  sugerirUbicaciones(texto, limite) {
+    return maestrosService.sugerirUbicaciones(texto, limite);
+  },
+
   sugerirArticulosConDetalle(texto, limite) {
     return this.sugerirArticulos(texto, limite).map(
       (codigo) => ({

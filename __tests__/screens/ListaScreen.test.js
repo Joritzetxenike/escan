@@ -3,6 +3,7 @@ import { create, act } from 'react-test-renderer';
 import { Text, TouchableOpacity, Alert } from 'react-native';
 
 import ListaScreen from '../../src/screens/ListaScreen';
+import ManualCodeModal from '../../src/components/ManualCodeModal';
 import InventoryService from '../../src/services/InventoryService';
 import ubicacionActivaService from '../../src/services/ubicacionActivaService';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -107,6 +108,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   eliminarMovimiento: jest.fn(),
   actualizarMovimiento: jest.fn(),
   completarDetalle: jest.fn((articulos) => articulos),
+  sugerirUbicaciones: jest.fn(() => []),
 }));
 
 jest.mock('../../src/services/ubicacionActivaService', () => ({
@@ -452,6 +454,19 @@ describe('ListaScreen', () => {
 
     expect(InventoryService.actualizarMovimiento)
       .not.toHaveBeenCalled();
+  });
+
+  test('el modal de ubicación manual sugiere ubicaciones de la copia local', async () => {
+    InventoryService.sugerirUbicaciones.mockReturnValue(['LIN2-A01-Z01']);
+
+    await montar();
+
+    const modal = renderer.root
+      .findAllByType(ManualCodeModal)
+      .find((m) => m.props.testID === 'input-ubicacion-manual-lista');
+
+    expect(modal.props.sugerencias('LIN2')).toEqual(['LIN2-A01-Z01']);
+    expect(InventoryService.sugerirUbicaciones).toHaveBeenCalledWith('LIN2');
   });
 
 });

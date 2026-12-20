@@ -790,6 +790,28 @@ const sugerirArticulos = (texto, limite = 8) => {
 };
 
 /**
+ * Lo mismo para teclear una ubicación a mano: las de la copia
+ * local que empiezan por lo tecleado, sin distinguir mayúsculas.
+ * Son ~200, así que se ordenan todas antes de cortar.
+ */
+const sugerirUbicaciones = (texto, limite = 8) => {
+
+  const prefijo = (texto ?? '').trim();
+
+  if (!cache?.ubicaciones || prefijo.length < MIN_SUGERENCIA) {
+    return [];
+  }
+
+  const buscado = prefijo.toUpperCase();
+
+  return [...cache.ubicaciones]
+    .filter((codigo) => codigo.toUpperCase().startsWith(buscado))
+    .sort()
+    .slice(0, limite);
+
+};
+
+/**
  * `true` / `false` si se conoce la copia de ubicaciones,
  * `null` si no se sabe (fallo al leer ese fichero).
  */
@@ -1032,6 +1054,7 @@ const maestrosService = {
   esGenerico,
   obtenerDetalleArticulo,
   sugerirArticulos,
+  sugerirUbicaciones,
   existeUbicacion,
 
   antiguedadHoras,

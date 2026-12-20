@@ -378,6 +378,7 @@ export default function HomeView({
         placeholder="LIN2-A01-Z01"
         autoCapitalize="characters"
         testID="input-ubicacion-manual"
+        sugerencias={actions.sugerirUbicaciones}
 
         onConfirm={async (codigo) => {
 

@@ -1099,6 +1099,13 @@ export function useHomeLogic(navigation) {
     []
   );
 
+  /* Lo mismo para teclear la ubicación a mano. */
+  const sugerirUbicaciones = useCallback(
+    (texto) =>
+      InventoryService.sugerirUbicaciones(texto),
+    []
+  );
+
   const obtenerDetalleArticulo = useCallback(
     (codigo) =>
       InventoryService.obtenerDetalleArticulo(codigo),
@@ -1387,6 +1394,8 @@ InventoryService.crearMovimiento(
     obtenerDetalleArticulo,
 
     onManualUbicacion,
+
+    sugerirUbicaciones,
 
 
     /* ---------- CANTIDAD ---------- */

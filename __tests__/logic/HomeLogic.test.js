@@ -35,6 +35,7 @@ jest.mock('../../src/services/InventoryService', () => ({
   estaOnline: jest.fn(),
   sincronizarPendientes: jest.fn(),
   sugerirArticulos: jest.fn(() => []),
+  sugerirUbicaciones: jest.fn(() => []),
   sugerirArticulosConDetalle: jest.fn(() => []),
   obtenerDetalleArticulo: jest.fn(() => ({
     descripcion: '',
@@ -272,6 +273,17 @@ describe('useHomeLogic', () => {
       ).toHaveBeenCalledWith('123');
 
       expect(resultado).toEqual(sugerencias);
+    });
+
+    test('sugiere ubicaciones delegando en el servicio', () => {
+
+      InventoryService.sugerirUbicaciones
+        .mockReturnValue(['LIN2-A01-Z01']);
+
+      expect(current.sugerirUbicaciones('LIN2'))
+        .toEqual(['LIN2-A01-Z01']);
+      expect(InventoryService.sugerirUbicaciones)
+        .toHaveBeenCalledWith('LIN2');
     });
 
     test('expone el detalle de un código', () => {

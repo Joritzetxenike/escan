@@ -270,6 +270,22 @@ describe('maestrosService', () => {
       expect(
         suelto.sugerirArticulos('123')
       ).toEqual([]);
+      expect(suelto.sugerirUbicaciones('LIN2')).toEqual([]);
+    });
+
+    test('sugiere ubicaciones que empiezan por lo tecleado, sin distinguir mayúsculas', () => {
+      expect(maestrosService.sugerirUbicaciones('lin2-a01'))
+        .toEqual(['LIN2-A01-Z01', 'LIN2-A01-Z02']);
+      expect(maestrosService.sugerirUbicaciones('LIN2-A01-Z02'))
+        .toEqual(['LIN2-A01-Z02']);
+      expect(maestrosService.sugerirUbicaciones('CARP')).toEqual([]);
+    });
+
+    test('ubicaciones: mínimo 2 caracteres y límite', () => {
+      expect(maestrosService.sugerirUbicaciones('L')).toEqual([]);
+      expect(maestrosService.sugerirUbicaciones(undefined)).toEqual([]);
+      expect(maestrosService.sugerirUbicaciones('LI', 1))
+        .toEqual(['LIN2-A01-Z01']);
     });
 
     test('reconoce las ubicaciones de la copia', () => {

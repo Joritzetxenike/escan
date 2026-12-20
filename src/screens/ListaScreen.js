@@ -21,6 +21,11 @@ import UbicacionValidator from '../validators/UbicacionValidator';
 import { nombreCsvUbicacion, leerCsvUbicacion } from '../helpers/csvHelper';
 import { formatearCantidad, leerCantidad } from '../helpers/cantidadHelper';
 
+/* Sugerencias al teclear la ubicación a mano (copia local).
+   Fuera del componente: referencia estable para el modal. */
+const sugerirUbicaciones = (texto) =>
+  InventoryService.sugerirUbicaciones(texto);
+
 /* Alert con Cancelar / acción que se puede esperar con `await`.
    Tocar fuera o el botón atrás cuenta como cancelar. */
 const confirmar = (titulo, mensaje, textoAccion) =>
@@ -413,6 +418,7 @@ export default function ListaScreen() {
         placeholder="LIN2-A01-Z01"
         autoCapitalize="characters"
         testID="input-ubicacion-manual-lista"
+        sugerencias={sugerirUbicaciones}
         onConfirm={async (codigo) => {
           const valida = await abrirCsvParaUbicacion(codigo);
           if (valida) {
