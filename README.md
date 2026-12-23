@@ -886,6 +886,33 @@ npm run import:template     # Generar plantilla_import.xlsx (hojas Datos QR y Ar
 - La columna `tipo` es un enum Postgres: valores fuera del enum fallarán (habría que extenderlo vía SQL).
 - `conteo` no se modifica.
 
+### Prueba de carga (`npm run prueba:carga`)
+
+`scripts/pruebaCarga.js` simula muchos móviles contando a la vez contra **producción**,
+pero solo con datos de prueba: crea secciones `STRESS…` (en Inicio), guarda con
+matrícula `STRESS<n>` y al acabar (siempre, también si falla) borra de `conteo` lo de
+`ubicacion like 'STRESS%'` y las secciones/áreas/ubicaciones `STRESS…`. Comprueba que
+las filas reales de `conteo` no cambian.
+
+Cada operario simulado usa la clave anónima y hace lo mismo que la app: matrículas de
+la ubicación, `obtenerMovimiento` + `guardar_movimiento` por artículo (a veces una
+corrección), `finalizar_ubicacion`, y de vez en cuando el árbol de ubicaciones. Escenario **A**: cada operario en su sección. Escenario **B**: todos en la
+misma (`STRESSX`), que mide la cola del `for update` sobre `maestroSeccion` de
+`guardar_movimiento`.
+
+```bash
+npm run prueba:carga -- --dry-run                    # enseña el plan, no toca nada
+npm run prueba:carga -- --escalones 5 --duracion 30  # prueba corta
+npm run prueba:carga                                 # 10,30,60,100 · 120 s · realista · A y B
+npm run prueba:carga -- --modo tope --escenario B    # sin pausas, para buscar el límite
+npm run prueba:carga -- --limpiar                    # borra solo los datos STRESS
+```
+
+Aprueba un escalón si el p95 de `guardar_movimiento` < 1 s, no hay errores y ninguna
+petición pasa de 5 s. Resultado en consola y en `informes/prueba-carga-<fecha>.json`.
+Lanzarla **fuera de horas de uso** (el web-admin vería las secciones STRESS mientras
+dura) y mirar a la vez Supabase → Reports → Database.
+
 ### Publicar un update OTA de prueba
 
 ```bash

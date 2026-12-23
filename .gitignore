@@ -52,3 +52,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Informes de la prueba de carga
+informes/
